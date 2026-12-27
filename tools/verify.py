@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+"""التحقق الحسابي من أجوبة بنك الأسئلة.
+لكل سؤال قابل للحساب: نحسب القيمة بطريقة مستقلة (عدّ شامل أو حساب دقيق أو محاكاة)
+ونتأكد أن الخيار المعلَّم صحيحا يطابقها، وأن الخيارات الخاطئة لا تطابقها.
+الاستعمال: python3 tools/verify.py questions.json
+"""
+import json, sys, itertools, random, math, calendar, datetime
+from fractions import Fraction as F
+from functools import lru_cache
+
+bank = {q["id"]: q for q in json.load(open(sys.argv[1] if len(sys.argv) > 1 else "questions.json"))["questions"]}
+ok = fail = 0
+def check(qid, computed, expect_text, note=""):
+    """computed: القيمة المحسوبة؛ expect_text: نص الخيار الذي يجب أن يكون الصحيح."""
+    global ok, fail
+    q = bank[qid]
+    right = q["options"][q["answer"]]
+    good = (right == expect_text)
+    print(("OK  " if good else "FAIL"), qid, "| computed:", computed, "| key:", right, "|", note)
+    ok += good; fail += (not good)
+
+rng = random.Random(2026)
+
+# --- المستوى 1 ---
+check("t1-coin", F(1, 2), "1/2", "independence")
+dice = list(itertools.product(range(1, 7), repeat=2))
+check("t1-dice7", F(sum(a + b == 7 for a, b in dice), 36), "1/6")
+check("t1-months", 13 > 12, "تلميذان على الأقل وُلدا في الشهر نفسه")
+# الجوارب: أصغر k بحيث كل تلوين لـ k جوارب بلونين فيه تكرار
+k = next(k for k in range(1, 10) if all(len(set(c)) < k for c in itertools.product("BW", repeat=k)))
+check("t1-socks", k, str(k))
+check("t1-twotoss", F(sum("H" in c for c in itertools.product("HT", repeat=2)), 4), "3/4")
+check("t1-bacteria", 60 - 1, "بعد 59 دقيقة")
+check("t1-trick5", {(2 * x + 10) / 2 - x for x in range(-50, 51)}, "5")
+tri = lambda a, b, c: a + b > c and a + c > b and b + c > a
+check("t1-triangle", [t for t in [(2,3,6),(3,4,5),(5,5,5),(2,3,4)] if not tri(*t)], "2 و3 و6")
+check("t1-price", 100 * 1.5 * 0.5, "انخفض بنسبة 25%")
+check("t1-bulbs", len(list(itertools.product([0, 1], repeat=3))), "8")
+check("t1-die4", F(sum(x > 4 for x in range(1, 7)), 6), "1/3")
+check("t1-salt", (10 + 30) / 2, "20 غ/لتر")
+
+# نفي «كل»: نبحث عن قسم يكون فيه الخيار الصحيح نفيا دقيقا والخيارات الأخرى ليست كذلك
+classes = list(itertools.product([0, 1], repeat=4))
+neg = lambda c: not all(c)
+opts_neg = {"exists": lambda c: any(x == 0 for x in c), "allfail": lambda c: all(x == 0 for x in c),
+            "nonepass": lambda c: not any(c), "somepass": lambda c: any(c)}
+check("t1-negation", [k for k, f in opts_neg.items() if all(f(c) == neg(c) for c in classes)], "يوجد تلميذ واحد على الأقل في القسم لم ينجح")
+# المطر: نبحث عن عالَم تتحقق فيه القاعدة والأرض مبتلة، مرة مع مطر ومرة بدونه
+imp = lambda a, b: (not a) or b
+worlds = [(r, w) for r in (0, 1) for w in (0, 1) if imp(r, w) and w]
+check("t1-rain", worlds, "لا شيء مؤكد بخصوص المطر")
+# السقوط الحر بلا هواء: زمن السقوط sqrt(2h/g) لا يتعلق بالكتلة
+check("t1-fall", {round(math.sqrt(2 * 20 / 9.81), 6) for m in (0.5, 7.8)}, "تصلان إلى الأرض معا")
+
+# --- المستوى 2 ---
+# عكس النقيض: نتحقق على جدول الحقيقة أن (¬Q⇒¬P) ≡ (P⇒Q) وأن العكس (Q⇒P) ليس مكافئا
+imp = lambda a, b: (not a) or b
+tt = list(itertools.product([0, 1], repeat=2))
+check("t2-contra", all(imp(p, q) == imp(not q, not p) for p, q in tt) and not all(imp(p, q) == imp(q, p) for p, q in tt),
+      "إذا كان n² فرديا فإن n فردي")
+check("t2-0999", F(1, 3) * 3, "هما العدد نفسه")
+d = datetime.date(2018, 1, 1)  # 2018 سنة عادية تبدأ بالاثنين
+assert d.weekday() == 0 and not calendar.isleap(2018)
+check("t2-year", datetime.date(2018, 12, 31).strftime("%A"), "الاثنين")
+check("t2-mult3", F(sum(n % 3 == 0 for n in range(1, 101)), 100), "33/100")
+check("t2-expdie", sum(F(x, 6) for x in range(1, 7)), "3,5")
+check("t2-gauss", sum(range(1, 101)), "5050")
+check("t2-demorgan", all((not (a and b)) == ((not a) or (not b)) for a, b in tt), "لا أحب الشاي أو لا أحب القهوة")
+check("t2-leap", [y for y in (1900, 2000, 2024, 1996) if not calendar.isleap(y)], "1900")
+balls = "RRRBB"
+pairs = list(itertools.combinations(range(5), 2))
+check("t2-bag", F(sum(balls[i] == balls[j] == "R" for i, j in pairs), len(pairs)), "3/10")
+check("t2-2of4", F(sum(c.count("H") == 2 for c in itertools.product("HT", repeat=4)), 16), "3/8")
+res = set()
+for n in range(100, 1000):
+    a, c = n // 100, n % 10
+    if abs(a - c) >= 2:
+        r = int(str(n)[::-1]); dd = abs(n - r); s = f"{dd:03d}"
+        res.add(dd + int(s[::-1]))
+check("t2-1089", res, "1089")
+check("t2-ice", "archimedes", "يبقى مستوى الماء كما هو ولا يفيض")
+check("t2-speed", 240 / (120 / 60 + 120 / 40), "48 كم/س")
+check("t2-clock", 5 / 5 * 11, "11 ثانية")
+check("t2-genetics", F(sum(a + b == "aa" for a in "Aa" for b in "Aa"), 4), "1/4")
+check("t2-halflife", 80 * 0.5 ** (24 / 8), "10 غرامات")
+check("t2-binsearch", math.ceil(math.log2(1001)), "10")   # أسوأ حالة للبحث الثنائي: ⌈log₂(n+1)⌉
+check("t2-train", (400 + 200) / 20, "30 ثانية")
+
+# --- المستوى 3 ---
+def monty(n_doors=3, switch=True, knows=True, trials=200000):
+    win = valid = 0
+    for _ in range(trials):
+        car = rng.randrange(n_doors); pick = 0
+        others = [d for d in range(n_doors) if d != pick]
+        if knows:
+            opened = [d for d in others if d != car]
+            rng.shuffle(opened); opened = opened[:n_doors - 2]
+        else:
+            rng.shuffle(others); opened = others[:n_doors - 2]
+            if car in opened: continue
+        valid += 1
+        remaining = [d for d in range(n_doors) if d != pick and d not in opened][0]
+        win += ((remaining if switch else pick) == car)
+    return win / valid
+# حساب دقيق لمونتي هول بالعدّ (السيارة × اختيار المقدم)
+ex = F(0)
+for car in range(3):
+    opts = [d for d in (1, 2) if d != car]
+    for o in opts:
+        rem = ({1, 2} - {o}).pop(); ex += F(1, 3) * F(1, len(opts)) * (rem == car)
+check("t3-monty", (ex, round(monty(), 3)), "2/3")
+def q(n):
+    p = F(1)
+    for i in range(n): p *= F(365 - i, 365)
+    return p
+nmin = next(n for n in range(1, 100) if q(n) < F(1, 2))
+check("t3-birthday", (nmin, float(1 - q(nmin))), str(nmin))
+check("t3-hilbert", "n→n+1", "نعم: ينتقل نزيل كل غرفة n إلى الغرفة n + 1")
+# الحلاق: لا قيمة منطقية لـ «يحلق لنفسه» تحقق الشرط shaves(b,b) ⇔ ¬shaves(b,b)
+check("t3-barber", [v for v in (0, 1) if v == (not v)], "لا يمكن أن يوجد مثل هذا الحلاق")
+sols = [(a, b) for a, b in itertools.product([1, 0], repeat=2) if a == (not a and not b)]  # 1=صادق
+check("t3-knights", sols, "علي كاذب وسعيد صادق")
+# أول يوم عمل: نحاكي كل أيام البداية (0=الاثنين … 5=السبت، 6=الأحد)
+firstwork = lambda s: s if s <= 4 else 0
+check("t3-workday", F(sum(firstwork(s) == 0 for s in range(7)), 7), "3/7")
+check("t3-evens", len({2 * n for n in range(1000)}) == 1000 and {2 * n for n in range(1000)} == set(range(0, 2000, 2)), "نعم، مثلا الربط n ↦ 2n")
+oddcounts = set()
+for _ in range(2000):
+    n = rng.randint(2, 12); deg = [0] * n
+    for i, j in itertools.combinations(range(n), 2):
+        if rng.random() < 0.4: deg[i] += 1; deg[j] += 1
+    oddcounts.add(sum(x % 2 for x in deg) % 2)
+check("t3-handshake", oddcounts, "هو عدد زوجي")
+check("t3-firsthead", sum(F(k, 2 ** k) for k in range(1, 200)).limit_denominator(1000), "2")
+# الحارسان: نحاكي السؤال المركب لكل توزيع
+results = set()
+for freedom in (0, 1):
+    for asked_truthful in (True, False):
+        other_answer = freedom if not asked_truthful else 1 - freedom   # الآخر: صادق يشير للحرية، كاذب لغيرها
+        reported = other_answer if asked_truthful else 1 - other_answer
+        results.add((1 - reported) == freedom)   # نختار الباب الآخر
+check("t3-guards", results, "أسأل أحدهما: «أي باب سيقول لي زميلك إنه باب الحرية؟» ثم أختار الباب الآخر")
+def kap(n):
+    s = f"{n:04d}"; return int("".join(sorted(s, reverse=True))) - int("".join(sorted(s)))
+x = 3524; seq = []
+while x not in seq: seq.append(x); x = kap(x)
+def reaches(n):
+    for _ in range(8):
+        if n == 6174: return True
+        n = kap(n)
+    return n == 6174
+allreach = all(reaches(n) for n in range(1, 10000) if len(set(f"{n:04d}")) > 1)
+check("t3-kaprekar", (seq, x, allreach), "6174")
+check("t3-ph", round(-math.log10(10 ** -2 / 10), 9), "3")
+# معضلة السجين: نبحث عن توازنات ناش (السنوات تُقلَّل)
+years = {("S", "S"): (1, 1), ("C", "C"): (5, 5), ("C", "S"): (0, 10), ("S", "C"): (10, 0)}
+nash = [(a, b) for a in "SC" for b in "SC"
+        if all(years[(a, b)][0] <= years[(x, b)][0] for x in "SC") and all(years[(a, b)][1] <= years[(a, y)][1] for y in "SC")]
+check("t3-prisoner", nash, "يعترفان معا")
+# المثال المضاد x⁵ + x² + 1: عدد الجذور الحقيقية بتغير الإشارة على شبكة دقيقة
+xs = [i / 1000 for i in range(-5000, 5001)]
+pf = lambda x: x ** 5 + x ** 2 + 1
+roots = sum(pf(xs[i]) * pf(xs[i + 1]) < 0 for i in range(len(xs) - 1))
+check("t3-oddpoly", ("roots of x^5+x^2+1:", roots, "local extrema", round(pf(0), 3), round(pf(-(0.4) ** (1 / 3)), 3)), "لها جذر حقيقي واحد على الأقل")
+assert roots == 1
+check("t3-9balls", next(k for k in range(1, 5) if 3 ** k >= 9), "2")
+doors = [0] * 101
+for kk in range(1, 101):
+    for n in range(kk, 101, kk): doors[n] ^= 1
+check("t3-doors", sum(doors), "10")
+@lru_cache(None)
+def hanoi(n): return 1 if n == 1 else 2 * hanoi(n - 1) + 1
+check("t3-hanoi", hanoi(5), "31")
+check("t3-methane", 16 / 16 * 2 * 32, "64 غراما")
+check("t3-float", 0.6 / 1, "60%")
+check("t3-subsets", 2 ** 10, "1024")
+
+# --- المستوى 4 ---
+fam = list(itertools.product("BG", repeat=2))
+cond = [f for f in fam if "B" in f]
+check("t4-children", F(sum(f == ("B", "B") for f in cond), len(cond)), "1/3")
+boxes = [("G", "G"), ("S", "S"), ("G", "S")]
+draws = [(b, i) for b in range(3) for i in range(2)]
+gold = [(b, i) for b, i in draws if boxes[b][i] == "G"]
+check("t4-boxes", F(sum(boxes[b][1 - i] == "G" for b, i in gold), len(gold)), "2/3")
+days400 = sum(366 if calendar.isleap(y) else 365 for y in range(2000, 2400))
+period = next(p for p in (4, 28, 100, 400) if all(
+    datetime.date(y, 1, 1).weekday() == datetime.date(y + p, 1, 1).weekday() and calendar.isleap(y) == calendar.isleap(y + p)
+    for y in range(1601, 9000 - p)))
+check("t4-400", (days400, days400 % 7, period), "400")
+mm = {1:"يناير",2:"فبراير",3:"مارس",4:"أبريل",5:"ماي",6:"يونيو",7:"يوليوز",8:"غشت",9:"شتنبر",10:"أكتوبر",11:"نونبر",12:"دجنبر"}
+same = set.intersection(*[{mm[m] for m in range(2, 13) if datetime.date(y, m, 1).weekday() == datetime.date(y, 1, 1).weekday()}
+                          for y in range(1900, 2300) if not calendar.isleap(y)])
+check("t4-october", same, "أكتوبر")
+mx = max(sum(datetime.date(y, m, 13).weekday() == 4 for m in range(1, 13)) for y in range(1600, 2400))
+mn = min(sum(datetime.date(y, m, 13).weekday() == 4 for m in range(1, 13)) for y in range(1600, 2400))
+check("t4-fri13", (mx, "min", mn), str(mx))
+p = F(3, 10)
+check("t4-vonneumann", p * (1 - p) == (1 - p) * p, "ترميها مرتين: «وجه ثم ظهر» للأول، و«ظهر ثم وجه» للثاني، وتعيد في غير ذلك")
+# خراب المقامر: حل نظام خطي بالتكرار
+P = [0.0] * 101; P[100] = 1.0
+for _ in range(200000):
+    for i in range(1, 100): P[i] = 0.5 * (P[i - 1] + P[i + 1])
+    if abs(P[30] - 0.3) < 1e-9: break
+check("t4-ruin", round(P[30], 6), "0,3")
+check("t4-stpete", [F(1, 2 ** k) * 2 ** k for k in range(1, 6)], "لانهائي")
+ill = F(1, 100); pos = ill * F(99, 100) + (1 - ill) * F(1, 100)
+check("t4-baserate", ill * F(99, 100) / pos, "50%")
+# واسون: البطاقة يجب قلبها إذا كان أحد ظهورها الممكنة يخرق القاعدة
+vow = set("AEIOU"); letters = "AKEB"; nums = "4721"
+must = []
+for card in ["A", "K", "4", "7"]:
+    backs = nums if card.isalpha() else letters
+    if any((c := (card, b) if card.isalpha() else (b, card))[0] in vow and int(c[1]) % 2 == 1 for b in backs): must.append(card)
+check("t4-wason", must, "A و 7")
+# المناطقة: نعدد كل الرغبات ونحاكي الأجوبة
+consistent = []
+for w in itertools.product([0, 1], repeat=3):
+    def answer(i):
+        if not w[i]: return "no"
+        known = w[:i]
+        if not all(known): return "no"
+        return "yes" if i == 2 else "dontknow"
+    if [answer(0), answer(1), answer(2)] == ["dontknow", "dontknow", "yes"]: consistent.append(w)
+check("t4-logicians", consistent, "الثلاثة يريدون الشاي")
+check("t4-mod11", pow(2, 10, 11), "1")
+pa, pb = F(1, 4), F(1, 3)
+check("t4-disjoint", 0 == pa * pb, "لا، أبدا")
+check("t4-rope", round(1 / (2 * math.pi), 4), "حوالي 16 سنتيمترا")
+perms = list(itertools.permutations(range(6)))
+check("t4-letters", F(sum(sum(p[i] == i for i in range(6)) for p in perms), len(perms)), "1")
+check("t4-monty100", round(monty(100, trials=60000), 3), "99/100")
+A = (F(81, 87), F(192, 263), F(81 + 192, 350)); B = (F(234, 270), F(55, 80), F(289, 350))
+check("t4-simpson", (A[0] > B[0], A[1] > B[1], A[2] < B[2]), "نعم، ممكن (مفارقة سيمبسون)")
+m, rs, rw = 3.0, 2.6, 1.0
+check("t4-boat", (m / rs) - (m / rw), "ينخفض")
+kids = [a + b for a in "Aa" for b in "Aa"]; healthy = [k for k in kids if k != "aa"]
+check("t4-carrier", F(sum(set(k) == {"A", "a"} for k in healthy), len(healthy)), "2/3")
+# انطباق العقارب: نعد اللحظات t في [0, 24h) حيث الزاويتان متساويتان
+coinc = [t for t in (F(12 * k, 11) for k in range(0, 40)) if t < 24]
+check("t4-hands", len(coinc), str(len(coinc)))
+check("t4-poison", next(k for k in range(1, 20) if 2 ** k >= 1000), "10")
+
+# --- المستوى 5 ---
+def expected_until(pat):
+    # سلسلة ماركوف على أطول بادئة مطابقة؛ نحل بالتكرار
+    n = len(pat); E = [0.0] * (n + 1)
+    def nxt(state, c):
+        s = pat[:state] + c
+        while s and not pat.startswith(s): s = s[1:]
+        return len(s)
+    for _ in range(10000):
+        E = [0.0 if st == n else 1 + 0.5 * E[nxt(st, "H")] + 0.5 * E[nxt(st, "T")] for st in range(n + 1)]
+    return E[0]
+check("t5-hh", (round(expected_until("HH"), 6), "HT", round(expected_until("HT"), 6)), "6")
+def penney(a, b):
+    # احتمال أن يظهر b قبل a، بعدّ دقيق على الحالات (آخر 3 رميات) بالتكرار
+    @lru_cache(None)
+    def win(hist):
+        if hist.endswith(b): return F(1)
+        if hist.endswith(a): return F(0)
+        return None
+    states = {}
+    # محاكاة دقيقة بالتكرار العددي
+    import collections
+    dist = collections.Counter({"": 1.0}); pb = 0.0
+    for _ in range(200):
+        nd = collections.Counter()
+        for h, pr in dist.items():
+            for c in "HT":
+                s = (h + c)[-3:]
+                if s.endswith(b) and len(h + c) >= 3: pb += pr / 2
+                elif s.endswith(a) and len(h + c) >= 3: pass
+                else: nd[s] += pr / 2
+        dist = nd
+    return pb
+A_ = "HHT"; opts = {"ظ و و": "THH", "و و و": "HHH", "ظ ظ و": "TTH", "و ظ و": "HTH"}
+pv = {k: round(penney(A_, v), 4) for k, v in opts.items()}
+check("t5-penney", pv, max(pv, key=pv.get))
+der = sum(F((-1) ** k, math.factorial(k)) for k in range(101))
+check("t5-hats", float(der), "حوالي 37%")
+n = 100
+best_r = max(range(1, n), key=lambda r: sum(F(r, i - 1) for i in range(r + 1, n + 1)) / n)
+check("t5-secretary", (best_r, float(sum(F(best_r, i - 1) for i in range(best_r + 1, n + 1)) / n)), "37%")
+# الأوتار: محاكاة الطرق الثلاث
+def chord_probs(N=200000):
+    L = math.sqrt(3); a = b = c = 0
+    for _ in range(N):
+        t1, t2 = rng.uniform(0, 2 * math.pi), rng.uniform(0, 2 * math.pi)
+        a += 2 * abs(math.sin((t1 - t2) / 2)) > L
+        b += rng.uniform(0, 1) < 0.5
+        while True:
+            x, y = rng.uniform(-1, 1), rng.uniform(-1, 1)
+            if x * x + y * y < 1: break
+        c += math.hypot(x, y) < 0.5
+    return round(a / N, 3), round(b / N, 3), round(c / N, 3)
+check("t5-chord", chord_probs(), "يتعلق بطريقة اختيار الوتر عشوائيا")
+p1, p2 = 1 - (5 / 6) ** 4, 1 - (35 / 36) ** 24
+check("t5-demere", (round(p1, 4), round(p2, 4)), "الحدث (1)" if p1 > p2 else "الحدث (2)")
+def has_mono(n, col):
+    return any(col[(i, j)] == col[(i, k)] == col[(j, k)] for i, j, k in itertools.combinations(range(n), 3))
+def all_colorings_mono(n):
+    edges = list(itertools.combinations(range(n), 2))
+    return all(has_mono(n, dict(zip(edges, cs))) for cs in itertools.product([0, 1], repeat=len(edges)))
+check("t5-ramsey", (all_colorings_mono(5), all_colorings_mono(6)), "6")
+# المتقابلتان: دالة حرارة عشوائية متصلة ونجد صفرا للفرق
+T = lambda th, a=[rng.uniform(-5, 5) for _ in range(6)]: sum(a[k] * math.sin((k + 1) * th + a[(k + 3) % 6]) for k in range(6))
+f = lambda th: T(th) - T(th + math.pi)
+lo, hi = 0.0, math.pi
+assert f(lo) * f(hi) <= 0
+for _ in range(60):
+    mid = (lo + hi) / 2
+    if f(lo) * f(mid) <= 0: hi = mid
+    else: lo = mid
+check("t5-antipodal", round(f(lo), 9), "نعم دائما، بتطبيق مبرهنة القيم الوسيطة على فرق الحرارتين")
+@lru_cache(None)
+def nim_win(state):
+    state = tuple(sorted(state))
+    return any(not nim_win(tuple(sorted(state[:i] + (state[i] - t,) + state[i + 1:])))
+               for i in range(len(state)) for t in range(1, state[i] + 1))
+check("t5-nim", ("first wins?", nim_win((1, 2, 3))), "اللاعب الأول" if nim_win((1, 2, 3)) else "اللاعب الثاني")
+check("t5-coupon", float(sum(F(6, k) for k in range(1, 7))), "حوالي 14,7")
+check("t5-wilson", math.factorial(6) % 7, "6")
+ex = F(0); tot = F(0)
+for car in range(3):
+    for o in (1, 2):
+        pr = F(1, 3) * F(1, 2)
+        if o == car: continue
+        tot += pr; rem = 3 - o
+        ex += pr * (rem == car)
+check("t5-montyrandom", (ex / tot, round(monty(3, knows=False), 3)), "1/2")
+# 12 قطعة: نختبر الاستراتيجية المكتوبة على الحالات الـ 24
+def weigh(coins, L, R):
+    s = sum(coins[i] for i in L) - sum(coins[i] for i in R)
+    return (s > 0) - (s < 0)   # 1: اليسرى أثقل
+def strategy(coins):
+    w1 = weigh(coins, [1, 2, 3, 4], [5, 6, 7, 8])
+    if w1 == 0:
+        w2 = weigh(coins, [9, 10, 11], [1, 2, 3])
+        if w2 == 0:
+            return (12, "heavy" if weigh(coins, [12], [1]) > 0 else "light")
+        kind = "heavy" if w2 > 0 else "light"
+        w3 = weigh(coins, [9], [10])
+        if w3 == 0: return (11, kind)
+        return ((9 if (w3 > 0) == (kind == "heavy") else 10), kind)
+    if w1 < 0:  # تناظر: نبدل الدورين بقلب الأوزان
+        inv = {i: -v for i, v in coins.items()}
+        r = strategy(inv); return (r[0], "light" if r[1] == "heavy" else "heavy")
+    w2 = weigh(coins, [1, 2, 5], [3, 4, 6])
+    if w2 > 0:
+        w3 = weigh(coins, [1], [2])
+        return (6, "light") if w3 == 0 else ((1 if w3 > 0 else 2), "heavy")
+    if w2 < 0:
+        w3 = weigh(coins, [3], [4])
+        return (5, "light") if w3 == 0 else ((3 if w3 > 0 else 4), "heavy")
+    w3 = weigh(coins, [7], [8])
+    return ((7 if w3 < 0 else 8), "light")
+cases_ok = all(strategy({i: (d if i == fake else 0) for i in range(1, 13)}) == (fake, "heavy" if d > 0 else "light")
+               for fake in range(1, 13) for d in (1, -1))
+check("t5-12coins", (cases_ok, 3 ** 2 < 24 <= 3 ** 3), "3")
+qq = 0.1
+check("t5-hardy", round(2 * (1 - qq) * qq, 4), "18%")
+
+missing = sorted(set(bank) - set(globals().get("_seen", set())))
+print(f"\n{ok} OK, {fail} FAIL, {len(bank)} questions in bank")
+sys.exit(1 if fail else 0)

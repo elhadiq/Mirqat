@@ -1,0 +1,7 @@
+android/build/
+android/debug.keystore
+android/app/src/main/assets/
+*.keystore
+*.jks
+dist/
+__pycache__/

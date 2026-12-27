@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f1a2b">
+<title>مرقاة فيبوناتشي</title>
+<meta name="claude:search" content="لعبة أسئلة علمية بالعربية من 15 درجة، على شكل سلّم نقاط يتبع متتالية فيبوناتشي. يجيب اللاعب عن ألغاز في الاحتمالات والمنطق والفيزياء والكيمياء والأحياء والمعلوميات، بأربعة خيارات ووسائل مساعدة، ويرى حلا مفصلا عند الخطأ. واجهة داكنة بلون ذهبي، تعمل على الهاتف بالطول والعرض. Quiz game, trivia ladder.">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- الشاشة الرئيسية -->
+  <section id="home" class="screen active">
+    <div class="home-box">
+      <div class="logo" aria-hidden="true"><span>φ</span></div>
+      <h1>مرقاة فيبوناتشي</h1>
+      <p class="tag">خمس عشرة درجة من الألغاز والاستدلال العلمي</p>
+      <div class="home-btns">
+        <button id="btnStart" class="btn primary big">ابدأ الصعود</button>
+        <button id="btnRules" class="btn">كيف تُلعب؟</button>
+        <button id="btnSettings" class="btn">الإعدادات</button>
+        <button id="btnHomeCalc" class="btn">الحاسبة</button>
+        <button id="btnApk" class="btn hidden">تحميل التطبيق</button>
+      </div>
+      <p id="best" class="best"></p>
+    </div>
+  </section>
+
+  <!-- اللعب -->
+  <section id="game" class="screen">
+    <aside id="ladder" aria-label="سلّم النقاط"></aside>
+    <div class="main">
+      <header class="bar">
+        <div class="lifelines">
+          <button class="life" id="lf50" title="حذف خيارين خاطئين"><b>½</b><small>حذف خيارين</small></button>
+          <button class="life" id="lfHint" title="تلميح"><b>؟</b><small>تلميح</small></button>
+          <button class="life" id="lfSwap" title="تبديل السؤال"><b>⇄</b><small>تبديل</small></button>
+        </div>
+        <button class="life calcbtn" id="btnCalc" title="حاسبة علمية"><b>√x</b><small>حاسبة</small></button>
+        <div id="timer" class="timer hidden"><span id="timerTxt"></span></div>
+        <button id="btnQuit" class="btn small ghost">انسحب</button>
+      </header>
+      <div id="qbox" class="qbox">
+        <div class="qmeta"><span id="qlevel"></span><span id="qfield" class="chip"></span></div>
+        <div id="qtext" class="qtext"></div>
+        <div id="hintBox" class="hint hidden"></div>
+      </div>
+      <div id="answers" class="answers"></div>
+    </div>
+
+    <!-- لوحة النتيجة بعد الجواب -->
+    <div id="panel" class="panel hidden" role="dialog" aria-modal="true">
+      <div class="panel-card">
+        <h2 id="pTitle"></h2>
+        <p id="pExplain" class="pexplain"></p>
+        <button id="pToggleSol" class="btn small ghost">الحل المفصل</button>
+        <ol id="pSolution" class="solution hidden"></ol>
+        <p id="pScore" class="pscore"></p>
+        <div class="panel-btns">
+          <button id="pNext" class="btn primary">السؤال التالي</button>
+          <button id="pHome" class="btn">القائمة</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- الحاسبة العلمية -->
+  <div id="calc" class="calc hidden" role="dialog" aria-label="حاسبة علمية"></div>
+
+  <!-- نوافذ -->
+  <div id="modal" class="panel hidden" role="dialog" aria-modal="true">
+    <div class="panel-card">
+      <div id="modalBody"></div>
+      <div class="panel-btns"><button id="modalClose" class="btn primary">حسنا</button></div>
+    </div>
+  </div>
+</div>
+<script>/*QUESTIONS*/</script>
+<script>/*APK*/</script>
+<script>/*CALC*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

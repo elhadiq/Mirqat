@@ -1,0 +1,338 @@
+(function () {
+"use strict";
+var BANK = window.QUESTIONS.questions;
+var LEVELS = 15;
+// سلّم فيبوناتشي: 100 × F(n+1)
+var POINTS = (function () { var a = 1, b = 2, r = []; for (var i = 0; i < LEVELS; i++) { r.push(a * 100); var t = a + b; a = b; b = t; } return r; })();
+var SAFE = [5, 10];                 // المحطتان الآمنتان (رقم الدرجة)
+var TIME = { 1: 45, 2: 60, 3: 90, 4: 120, 5: 150 };  // ثوان لكل مستوى عند تفعيل المؤقت
+var LETTERS = ["أ", "ب", "ج", "د"];
+var $ = function (id) { return document.getElementById(id); };
+
+// ---------- التخزين ----------
+var store = {
+  get: function (k, d) { try { var v = localStorage.getItem("mirqat." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: function (k, v) { try { localStorage.setItem("mirqat." + k, JSON.stringify(v)); } catch (e) {} }
+};
+var settings = store.get("settings", { timer: false, sound: true });
+
+// ---------- النص: عزل الصيغ الرياضية لتبقى من اليسار إلى اليمين ----------
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+var ATOM = "0-9A-Za-z\u00B2\u00B3\u00B9\u2070-\u209F\u1D2C-\u1D6A\u221A\u03B1-\u03C9\u03A3\u221E";
+var MID = ATOM + " .,+\\-\u2212\u00D7\u00F7=\u2261\u2248<>\u2264\u2265\u21D2\u27F9\u21D4\u2192\u2194\u2295\u2229\u222A/()|'\u00B7!_\u2026\\[\\]\u2260";
+var MATH = new RegExp("[" + ATOM + "(\\[][" + MID + "]*[" + ATOM + ")!\\]\u2026]|[" + ATOM + "]", "g");
+function fmt(s) {
+  s = String(s); var out = "", last = 0, m;
+  MATH.lastIndex = 0;
+  while ((m = MATH.exec(s))) {
+    out += esc(s.slice(last, m.index));
+    // لا نعزل الأعداد البسيطة (يبقى سياقها العربي طبيعيا)
+    out += /^[0-9]+$/.test(m[0]) ? m[0] : '<span class="m">' + esc(m[0]) + "</span>";
+    last = m.index + m[0].length;
+  }
+  return out + esc(s.slice(last));
+}
+
+// ---------- الصوت ----------
+var actx = null;
+function beep(freqs, dur) {
+  if (!settings.sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    var t = actx.currentTime;
+    freqs.forEach(function (f, i) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + i * dur);
+      g.gain.exponentialRampToValueAtTime(0.18, t + i * dur + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (i + 1) * dur);
+      o.connect(g); g.connect(actx.destination); o.start(t + i * dur); o.stop(t + (i + 1) * dur + 0.02);
+    });
+  } catch (e) {}
+}
+var sndOk = function () { beep([660, 880], 0.09); };
+var sndBad = function () { beep([300, 220], 0.16); };
+var sndWin = function () { beep([523, 659, 784, 1047], 0.12); };
+
+// ---------- الشاشات ----------
+function show(id) {
+  Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (s) { s.classList.toggle("active", s.id === id); });
+}
+function openModal(html) { $("modalBody").innerHTML = html; $("modal").classList.remove("hidden"); }
+function closeModal() { $("modal").classList.add("hidden"); }
+
+function refreshHome() {
+  var best = store.get("best", 0), games = store.get("games", 0);
+  $("best").textContent = games ? ("أفضل رصيد: " + best.toLocaleString("fr-FR") + " نقطة · عدد الجولات: " + games) : "";
+}
+
+// ---------- اختيار الأسئلة ----------
+function tierOf(level) { return Math.ceil(level / 3); }
+function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function pickQuestion(tier) {
+  var seen = store.get("seen", []);
+  var pool = BANK.filter(function (q) { return q.tier === tier && game.used.indexOf(q.id) < 0; });
+  if (!pool.length) return null;
+  var fresh = pool.filter(function (q) { return seen.indexOf(q.id) < 0; });
+  if (!fresh.length) { // استنفدنا هذا المستوى: ننسى ما رأيناه منه
+    seen = seen.filter(function (id) { return !BANK.some(function (q) { return q.id === id && q.tier === tier; }); });
+    store.set("seen", seen); fresh = pool;
+  }
+  var q = fresh[Math.floor(Math.random() * fresh.length)];
+  game.used.push(q.id);
+  return q;
+}
+
+// ---------- الجولة ----------
+var game = null, timerId = null;
+function newGame() {
+  game = { level: 1, used: [], life: { fifty: true, hint: true, swap: true }, q: null, order: null, locked: false, over: false };
+  ["lf50", "lfHint", "lfSwap"].forEach(function (id) { $(id).disabled = false; });
+  buildLadder(); show("game"); loadQuestion(pickQuestion(1));
+}
+function buildLadder() {
+  var h = "";
+  for (var i = 1; i <= LEVELS; i++) {
+    h += '<div class="step' + (SAFE.indexOf(i) >= 0 ? " safe" : "") + '" id="st' + i + '"><span class="n">' + i +
+      '</span><span class="pts">' + POINTS[i - 1].toLocaleString("fr-FR") + "</span></div>";
+  }
+  $("ladder").innerHTML = h;
+}
+function paintLadder() {
+  for (var i = 1; i <= LEVELS; i++) {
+    var el = $("st" + i);
+    el.classList.toggle("cur", i === game.level);
+    el.classList.toggle("done", i < game.level);
+  }
+}
+function loadQuestion(q) {
+  game.q = q; game.locked = false;
+  game.order = shuffle([0, 1, 2, 3]);
+  $("qlevel").textContent = "السؤال " + game.level + " من " + LEVELS + " · " + POINTS[game.level - 1].toLocaleString("fr-FR") + " نقطة";
+  $("qfield").textContent = q.field;
+  $("qtext").innerHTML = fmt(q.q);
+  $("hintBox").classList.add("hidden");
+  $("qbox").scrollTop = 0;
+  var h = "";
+  game.order.forEach(function (oi, pos) {
+    h += '<button class="ans" data-o="' + oi + '"><span class="k">' + LETTERS[pos] + "</span><span>" + fmt(q.options[oi]) + "</span></button>";
+  });
+  $("answers").innerHTML = h;
+  $("lfSwap").disabled = !game.life.swap || !BANK.some(function (x) { return x.tier === q.tier && game.used.indexOf(x.id) < 0; });
+  $("lf50").disabled = !game.life.fifty; $("lfHint").disabled = !game.life.hint;
+  paintLadder(); startTimer();
+}
+
+function startTimer() {
+  stopTimer();
+  var t = $("timer");
+  if (!settings.timer) { t.classList.add("hidden"); return; }
+  var left = TIME[game.q.tier];
+  t.classList.remove("hidden", "low"); $("timerTxt").textContent = left;
+  timerId = setInterval(function () {
+    left--; $("timerTxt").textContent = Math.max(left, 0);
+    t.classList.toggle("low", left <= 10);
+    if (left <= 0) { stopTimer(); answer(-1); }
+  }, 1000);
+}
+function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+
+function safePoints(level) { // النقاط المضمونة عند الخطأ في الدرجة level
+  var s = 0; SAFE.forEach(function (k) { if (level > k) s = POINTS[k - 1]; }); return s;
+}
+function wonPoints() { return game.level > 1 ? POINTS[game.level - 2] : 0; }
+
+function answer(oi) {
+  if (game.locked) return;
+  game.locked = true; stopTimer();
+  var q = game.q, right = oi === q.answer;
+  Array.prototype.forEach.call(document.querySelectorAll(".ans"), function (b) {
+    var o = +b.getAttribute("data-o"); b.disabled = true;
+    if (o === q.answer) b.classList.add("right");
+    else if (o === oi) b.classList.add("wrong");
+  });
+  var seen = store.get("seen", []); if (seen.indexOf(q.id) < 0) { seen.push(q.id); store.set("seen", seen); }
+  store.set("answered", store.get("answered", 0) + 1);
+  if (right) { store.set("correct", store.get("correct", 0) + 1); sndOk(); }
+  else sndBad();
+  setTimeout(function () { showResult(right, oi === -1); }, 450);
+}
+
+function solutionHtml(q) {
+  return q.solution.map(function (s) { return "<li>" + fmt(s) + "</li>"; }).join("");
+}
+function showResult(right, timeout) {
+  var q = game.q, last = game.level === LEVELS;
+  var title = $("pTitle"), sol = $("pSolution"), tog = $("pToggleSol");
+  $("pExplain").innerHTML = fmt(q.explain);
+  sol.innerHTML = solutionHtml(q);
+  if (right) {
+    title.className = last ? "win" : "ok";
+    title.textContent = last ? "بلغت قمة مرقاة فيبوناتشي!" : "جواب صحيح";
+    sol.classList.add("hidden"); tog.classList.remove("hidden"); tog.textContent = "الحل المفصل";
+    var pts = POINTS[game.level - 1];
+    var safeNow = SAFE.indexOf(game.level) >= 0;
+    $("pScore").textContent = last ? ("رصيدك النهائي: " + pts.toLocaleString("fr-FR") + " نقطة") :
+      ("رصيدك الآن: " + pts.toLocaleString("fr-FR") + " نقطة" + (safeNow ? " · بلغت محطة آمنة، هذه النقاط مضمونة" : ""));
+    $("pNext").textContent = last ? "جولة جديدة" : "السؤال التالي";
+    $("pNext").classList.remove("hidden");
+    if (last) { endGame(pts, true); sndWin(); }
+  } else {
+    title.className = "bad";
+    var correctText = q.options[q.answer];
+    title.innerHTML = (timeout ? "انتهى الوقت" : "جواب خاطئ") + ' · الصحيح: <span>' + fmt(correctText) + "</span>";
+    // عند الخطأ يظهر الحل المفصل مباشرة
+    sol.classList.remove("hidden"); tog.classList.add("hidden");
+    var keep = safePoints(game.level);
+    $("pScore").textContent = "انتهت الجولة. رصيدك: " + keep.toLocaleString("fr-FR") + " نقطة" + (keep ? " (آخر محطة آمنة)" : "");
+    $("pNext").textContent = "جولة جديدة";
+    endGame(keep, false);
+  }
+  $("pHome").classList.toggle("hidden", !game.over);
+  $("panel").classList.remove("hidden");
+  $("panel").querySelector(".panel-card").scrollTop = 0;
+}
+
+function endGame(points, won) {
+  game.over = true;
+  store.set("games", store.get("games", 0) + 1);
+  if (points > store.get("best", 0)) store.set("best", points);
+  if (won) store.set("wins", store.get("wins", 0) + 1);
+}
+
+function next() {
+  $("panel").classList.add("hidden");
+  if (game.over) { newGame(); return; }
+  game.level++;
+  var q = pickQuestion(tierOf(game.level));
+  if (!q) { game.used = []; q = pickQuestion(tierOf(game.level)); }
+  loadQuestion(q);
+}
+
+function quit() {
+  if (!game || game.over) { show("home"); refreshHome(); return; }
+  if (game.locked) return;
+  var pts = wonPoints();
+  openModal("<h2>الانسحاب</h2><p>إذا انسحبت الآن تحتفظ بـ <b>" + pts.toLocaleString("fr-FR") + "</b> نقطة. هل تنسحب؟</p>" +
+    '<div class="panel-btns"><button class="btn primary" id="doQuit">نعم، أنسحب</button></div>');
+  $("doQuit").onclick = function () {
+    stopTimer(); endGame(pts, false); closeModal();
+    var q = game.q;
+    $("pTitle").className = "ok"; $("pTitle").textContent = "انسحبت برصيد " + pts.toLocaleString("fr-FR") + " نقطة";
+    $("pExplain").innerHTML = "جواب السؤال الذي توقفت عنده: <b>" + fmt(q.options[q.answer]) + "</b>. " + fmt(q.explain);
+    $("pSolution").innerHTML = solutionHtml(q); $("pSolution").classList.add("hidden");
+    $("pToggleSol").classList.remove("hidden"); $("pToggleSol").textContent = "الحل المفصل";
+    $("pScore").textContent = ""; $("pNext").textContent = "جولة جديدة";
+    $("pHome").classList.remove("hidden");
+    $("panel").classList.remove("hidden");
+  };
+}
+
+// ---------- وسائل المساعدة ----------
+function useFifty() {
+  if (!game.life.fifty || game.locked) return;
+  game.life.fifty = false; $("lf50").disabled = true;
+  var wrong = shuffle([0, 1, 2, 3].filter(function (o) { return o !== game.q.answer; })).slice(0, 2);
+  Array.prototype.forEach.call(document.querySelectorAll(".ans"), function (b) {
+    if (wrong.indexOf(+b.getAttribute("data-o")) >= 0) { b.classList.add("gone"); b.disabled = true; }
+  });
+}
+function useHint() {
+  if (!game.life.hint || game.locked) return;
+  game.life.hint = false; $("lfHint").disabled = true;
+  var h = $("hintBox"); h.innerHTML = "تلميح: " + fmt(game.q.hint); h.classList.remove("hidden");
+  $("qbox").scrollTop = $("qbox").scrollHeight;
+}
+function useSwap() {
+  if (!game.life.swap || game.locked) return;
+  var q = pickQuestion(game.q.tier); if (!q) return;
+  game.life.swap = false;
+  loadQuestion(q); $("lfSwap").disabled = true;
+}
+
+// ---------- القواعد والإعدادات ----------
+function rulesHtml() {
+  return "<h2>كيف تُلعب مرقاة فيبوناتشي؟</h2><ul>" +
+    "<li>تصعد 15 درجة، في كل درجة سؤال بأربعة خيارات وجواب صحيح واحد. الأسئلة تزداد صعوبة كل 3 درجات.</li>" +
+    "<li>الأسئلة تعتمد على الاستدلال لا على الحفظ: احتمالات، منطق، فيزياء، كيمياء، أحياء، معلوميات، وألغاز.</li>" +
+    "<li>النقاط تتبع متتالية فيبوناتشي: 100، 200، 300، 500، 800… حتى 98 700 نقطة في القمة.</li>" +
+    "<li>الدرجتان 5 و10 <b>محطتان آمنتان ◆</b>: إذا أخطأت بعد بلوغ إحداهما تحتفظ بنقاطها.</li>" +
+    "<li>يمكنك <b>الانسحاب</b> في أي سؤال والاحتفاظ بما ربحته.</li>" +
+    "<li>لك ثلاث وسائل مساعدة، كل واحدة مرة في الجولة: <b>½</b> حذف خيارين خاطئين، <b>؟</b> تلميح، <b>⇄</b> تبديل السؤال بآخر من المستوى نفسه.</li>" +
+    "<li>بعد كل جواب يظهر الشرح. وعند الخطأ يظهر <b>الحل المفصل</b> خطوة بخطوة.</li>" +
+    "<li>زر <b>√x حاسبة</b> يفتح حاسبة علمية متى شئت، دون أن يُحسب من وسائل المساعدة: الدوال المثلثية، ln و log، الجذر، القوى، العاملي !، والتوفيقات nCr. وتعرض النتيجة على شكل كسر حين يكون بسيطا (مثلا 0,375 = 3/8).</li>" +
+    "<li>المؤقت اختياري من الإعدادات، ويستمر أثناء استعمال الحاسبة.</li></ul>";
+}
+function settingsHtml() {
+  return "<h2>الإعدادات</h2>" +
+    '<div class="setrow"><span>مؤقت لكل سؤال (من 45 إلى 150 ثانية حسب المستوى)</span><button class="switch' + (settings.timer ? " on" : "") + '" data-k="timer" aria-label="المؤقت"></button></div>' +
+    '<div class="setrow"><span>الأصوات</span><button class="switch' + (settings.sound ? " on" : "") + '" data-k="sound" aria-label="الأصوات"></button></div>' +
+    '<p class="credits">بنك الأسئلة: ' + BANK.length + " سؤالا. الخط: Noto Naskh Arabic (رخصة SIL OFL).</p>";
+}
+
+// ---------- الأحداث ----------
+function tap(el, fn) { el.addEventListener("click", function (e) { e.preventDefault(); fn(e); }); }
+tap($("btnStart"), newGame);
+tap($("btnRules"), function () { openModal(rulesHtml()); });
+tap($("btnSettings"), function () { openModal(settingsHtml()); });
+tap($("modalClose"), closeModal);
+tap($("btnCalc"), function () { window.Calc.open(); });
+tap($("btnHomeCalc"), function () { window.Calc.open(); });
+// زر تحميل التطبيق: فقط في النسخة المنشورة على claude.ai التي تحمل الملف
+(function () {
+  var b = $("btnApk");
+  // على GitHub Pages: رابط مباشر لملف ‎.apk‎ (يُحمَّل بالاسم mirqat.apk)
+  if (/\.github\.io$/.test(location.hostname)) {
+    b.classList.remove("hidden");
+    tap(b, function () { var a = document.createElement("a"); a.href = "download/mirqat.apk"; a.download = "mirqat.apk"; document.body.appendChild(a); a.click(); a.remove(); });
+    return;
+  }
+  if (!window.APK_ZIP || !window.claude || !window.claude.use) return;
+  window.claude.use("downloads").then(function (dl) {
+    if (!dl) return;
+    b.classList.remove("hidden");
+    tap(b, function () {
+      var bin = atob(window.APK_ZIP), u = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      dl.save({ filename: "mirqat.zip", data: new Blob([u]) }).then(function () {
+        openModal("<h2>تحميل التطبيق</h2><p>حُفظ الملف <b>mirqat.zip</b>. افتحه في تطبيق الملفات على هاتفك: بداخله <b>mirqat.apk</b>، اضغط عليه لتثبيت اللعبة.</p>");
+      }, function (e) {
+        if (e && e.code === "declined") return;
+        openModal("<h2>تحميل التطبيق</h2><p>تعذر حفظ الملف هنا" + (e && e.code === "host_unavailable" ? "؛ افتح الصفحة في متصفح الهاتف" : "") + ".</p>");
+      });
+    });
+  }, function () {});
+})();
+$("modal").addEventListener("click", function (e) {
+  if (e.target.id === "modal") { closeModal(); return; }
+  var sw = e.target.closest && e.target.closest(".switch");
+  if (sw) { var k = sw.getAttribute("data-k"); settings[k] = !settings[k]; store.set("settings", settings); sw.classList.toggle("on", settings[k]); }
+});
+$("answers").addEventListener("click", function (e) {
+  var b = e.target.closest(".ans"); if (!b || b.disabled) return; answer(+b.getAttribute("data-o"));
+});
+tap($("lf50"), useFifty); tap($("lfHint"), useHint); tap($("lfSwap"), useSwap);
+tap($("btnQuit"), quit);
+tap($("pNext"), next);
+tap($("pHome"), function () { stopTimer(); $("panel").classList.add("hidden"); show("home"); refreshHome(); });
+tap($("pToggleSol"), function () {
+  var s = $("pSolution"), hid = s.classList.toggle("hidden");
+  $("pToggleSol").textContent = hid ? "الحل المفصل" : "إخفاء الحل";
+});
+// زر الرجوع في أندرويد/المتصفح: يغلق النوافذ أولا
+window.addEventListener("popstate", function () {
+  if (window.Calc && window.Calc.isOpen()) window.Calc.close();
+  else if (!$("modal").classList.contains("hidden")) closeModal();
+  else if ($("game").classList.contains("active") && $("panel").classList.contains("hidden")) quit();
+  history.pushState(null, "", location.href);
+});
+history.pushState(null, "", location.href);
+window.__fmt = fmt;
+window.Mirqat = { back: function () {
+  if (window.Calc && window.Calc.isOpen()) { window.Calc.close(); return true; }
+  if (!$("modal").classList.contains("hidden")) { closeModal(); return true; }
+  if ($("game").classList.contains("active")) { if ($("panel").classList.contains("hidden")) quit(); else { $("panel").classList.add("hidden"); show("home"); refreshHome(); } return true; }
+  return false;
+} };
+refreshHome();
+})();
