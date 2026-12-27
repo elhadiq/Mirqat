@@ -57,14 +57,21 @@ const POINTS = [100,200,300,500,800,1300,2100,3400,5500,8900,14400,23300,37700,6
   // 3) وسائل المساعدة
   $("pNext").click();
   const before = curQ();
-  $("lf50").click();
+  // التأكيد: «إلغاء» لا يستهلك الوسيلة
+  $("lf50").click(); ok(!$("modal").classList.contains("hidden") && $("modalBody").textContent.includes("متأكد"), "50/50 asks first");
+  ok(d.querySelectorAll(".ans.gone").length === 0, "nothing removed before confirming");
+  $("cfNo").click(); ok($("modal").classList.contains("hidden") && !$("lf50").disabled, "cancel keeps 50/50");
+  $("lfHint").click(); w.Mirqat.back(); ok($("modal").classList.contains("hidden") && $("hintBox").classList.contains("hidden") && !$("lfHint").disabled, "back button cancels");
+  $("lfSwap").click(); $("modal").click(); ok(curQ().id === before.id && !$("lfSwap").disabled, "tap outside cancels");
+  $("lf50").click(); $("cfYes").click();
   const gone = [...d.querySelectorAll(".ans.gone")];
   ok(gone.length === 2 && gone.every(b => +b.dataset.o !== before.answer), "50/50 removes 2 wrong");
   ok($("lf50").disabled, "50/50 used once");
-  $("lfHint").click(); ok(!$("hintBox").classList.contains("hidden") && $("hintBox").textContent.includes(before.hint), "hint shown");
-  $("lfSwap").click(); const after = curQ(); ok(after.id !== before.id && after.tier === before.tier, "swap gives another question of the same tier");
+  $("lfHint").click(); $("cfYes").click(); ok(!$("hintBox").classList.contains("hidden") && $("hintBox").textContent.includes(before.hint), "hint shown");
+  $("lfSwap").click(); $("cfYes").click(); const after = curQ(); ok(after.id !== before.id && after.tier === before.tier, "swap gives another question of the same tier");
   ok($("hintBox").classList.contains("hidden"), "old hint hidden after swap");
   ok($("lfSwap").disabled && $("lf50").disabled && $("lfHint").disabled, "all lifelines used");
+  $("lf50").click(); ok($("modal").classList.contains("hidden"), "used lifeline asks nothing");
   // 4) الانسحاب
   clickAns(true); await sleep(480); $("pNext").click();
   $("btnQuit").click(); ok(!$("modal").classList.contains("hidden"), "quit modal");

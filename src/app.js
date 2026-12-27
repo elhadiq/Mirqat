@@ -58,8 +58,16 @@ var sndWin = function () { beep([523, 659, 784, 1047], 0.12); };
 function show(id) {
   Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (s) { s.classList.toggle("active", s.id === id); });
 }
-function openModal(html) { $("modalBody").innerHTML = html; $("modal").classList.remove("hidden"); }
-function closeModal() { $("modal").classList.add("hidden"); }
+function openModal(html) { $("modalClose").classList.remove("hidden"); $("modalBody").innerHTML = html; $("modal").classList.remove("hidden"); }
+function closeModal() { $("modal").classList.add("hidden"); $("modalClose").classList.remove("hidden"); }
+// نافذة تأكيد: «تأكيد» ينفذ، و«إلغاء» أو الضغط خارجها أو زر الرجوع لا يغير شيئا
+function confirmBox(title, text, yesLabel, onYes) {
+  openModal("<h2>" + title + "</h2><p>" + text + "</p>" +
+    '<div class="panel-btns"><button class="btn primary" id="cfYes">' + yesLabel + '</button><button class="btn" id="cfNo">إلغاء</button></div>');
+  $("modalClose").classList.add("hidden");
+  $("cfYes").onclick = function () { closeModal(); onYes(); };
+  $("cfNo").onclick = closeModal;
+}
 
 function refreshHome() {
   var best = store.get("best", 0), games = store.get("games", 0);
@@ -258,7 +266,7 @@ function rulesHtml() {
     "<li>النقاط تتبع متتالية فيبوناتشي: 100، 200، 300، 500، 800… حتى 98 700 نقطة في القمة.</li>" +
     "<li>الدرجتان 5 و10 <b>محطتان آمنتان ◆</b>: إذا أخطأت بعد بلوغ إحداهما تحتفظ بنقاطها.</li>" +
     "<li>يمكنك <b>الانسحاب</b> في أي سؤال والاحتفاظ بما ربحته.</li>" +
-    "<li>لك ثلاث وسائل مساعدة، كل واحدة مرة في الجولة: <b>½</b> حذف خيارين خاطئين، <b>؟</b> تلميح، <b>⇄</b> تبديل السؤال بآخر من المستوى نفسه.</li>" +
+    "<li>لك ثلاث وسائل مساعدة، كل واحدة مرة في الجولة: <b>½</b> حذف خيارين خاطئين، <b>؟</b> تلميح، <b>⇄</b> تبديل السؤال بآخر من المستوى نفسه. كل وسيلة تطلب التأكيد قبل استعمالها.</li>" +
     "<li>بعد كل جواب يظهر الشرح. وعند الخطأ يظهر <b>الحل المفصل</b> خطوة بخطوة.</li>" +
     "<li>زر <b>√x حاسبة</b> يفتح حاسبة علمية متى شئت، دون أن يُحسب من وسائل المساعدة: الدوال المثلثية، ln و log، الجذر، القوى، العاملي !، والتوفيقات nCr. وتعرض النتيجة على شكل كسر حين يكون بسيطا (مثلا 0,375 = 3/8).</li>" +
     "<li>المؤقت اختياري من الإعدادات، ويستمر أثناء استعمال الحاسبة.</li></ul>";
@@ -311,7 +319,14 @@ $("modal").addEventListener("click", function (e) {
 $("answers").addEventListener("click", function (e) {
   var b = e.target.closest(".ans"); if (!b || b.disabled) return; answer(+b.getAttribute("data-o"));
 });
-tap($("lf50"), useFifty); tap($("lfHint"), useHint); tap($("lfSwap"), useSwap);
+// وسائل المساعدة لا تُستعمل إلا بعد التأكيد
+function askLife(name, text, fn) {
+  if (!game || game.locked || $(name === "fifty" ? "lf50" : name === "hint" ? "lfHint" : "lfSwap").disabled) return;
+  confirmBox("واش متأكد؟", text + " لا يمكن استعمالها إلا مرة واحدة في الجولة.", "تأكيد", fn);
+}
+tap($("lf50"), function () { askLife("fifty", "ستحذف وسيلة <b>½</b> خيارين خاطئين من هذا السؤال.", useFifty); });
+tap($("lfHint"), function () { askLife("hint", "ستُظهر وسيلة <b>؟</b> تلميحا لهذا السؤال.", useHint); });
+tap($("lfSwap"), function () { askLife("swap", "ستبدّل وسيلة <b>⇄</b> هذا السؤال بسؤال آخر من المستوى نفسه.", useSwap); });
 tap($("btnQuit"), quit);
 tap($("pNext"), next);
 tap($("pHome"), function () { stopTimer(); $("panel").classList.add("hidden"); show("home"); refreshHome(); });
