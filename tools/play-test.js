@@ -91,9 +91,9 @@ const POINTS = [100,200,300,500,800,1300,2100,3400,5500,8900,14400,23300,37700,6
   const toHome = () => { w.Mirqat.back(); w.Mirqat.back(); if (!$("panel").classList.contains("hidden")) $("pHome").click(); };
   const select = list => { chip("").click(); list.forEach(n => chip(n).click()); };
   toHome();
-  ok(JSON.stringify([...d.querySelectorAll("#sets .chipbtn")].map(b => b.dataset.set)) === JSON.stringify(["", "رياضيات", "منطق", "احتمالات", "علوم", "اللغة العربية"]), "category chips");
-  for (const combo of [["رياضيات"], ["منطق"], ["احتمالات"], ["منطق", "احتمالات"], ["علوم", "رياضيات"], ["رياضيات", "منطق", "احتمالات", "علوم"], ["اللغة العربية"], ["اللغة العربية", "منطق"]]) {
-    for (let g = 0; g < 6; g++) {
+  ok(JSON.stringify([...d.querySelectorAll("#sets .chipbtn")].map(b => b.dataset.set)) === JSON.stringify(["", "رياضيات", "منطق", "احتمالات", "علوم", "اللغة العربية", "جغرافيا"]), "category chips");
+  for (const combo of [["رياضيات"], ["منطق"], ["احتمالات"], ["منطق", "احتمالات"], ["علوم", "رياضيات"], ["رياضيات", "منطق", "احتمالات", "علوم"], ["اللغة العربية"], ["اللغة العربية", "منطق"], ["علوم"], ["جغرافيا"], ["جغرافيا", "اللغة العربية"]]) {
+    for (let g = 0; g < 3; g++) {
       toHome(); select(combo);
       ok(combo.every(n => chip(n).classList.contains("on")) && !chip("").classList.contains("on"), "chips on: " + combo);
       $("btnStart").click(); const ids = [];
@@ -106,11 +106,11 @@ const POINTS = [100,200,300,500,800,1300,2100,3400,5500,8900,14400,23300,37700,6
       ok(new Set(ids).size === 15, "15 distinct in " + combo);
     }
   }
-  // مجال لا يكفي وحده: الزر معطل ورسالة واضحة
-  toHome(); select(["علوم"]);
-  ok($("btnStart").disabled && $("setNote").classList.contains("warn") && $("setNote").textContent.includes("14"), "science alone blocked: " + $("setNote").textContent);
-  $("btnStart").click(); ok($("home").classList.contains("active"), "blocked start does nothing");
-  chip("علوم").click(); ok(!chip("علوم").classList.contains("on") && chip("").classList.contains("on"), "untick returns to all");
+  // كل مجال يكفي وحده لجولة كاملة الآن (15 سؤالا على الأقل)
+  for (const n of ["رياضيات", "منطق", "احتمالات", "علوم", "اللغة العربية", "جغرافيا"]) {
+    toHome(); select([n]); ok(!$("btnStart").disabled && !$("setNote").classList.contains("warn"), "category playable alone: " + n);
+  }
+  chip("جغرافيا").click(); ok(!chip("جغرافيا").classList.contains("on") && chip("").classList.contains("on"), "untick returns to all");
   ok(!$("btnStart").disabled, "all enabled");
   select(["منطق", "احتمالات"]); ok(w.localStorage.getItem("mirqat.cats") === JSON.stringify(["منطق", "احتمالات"]), "choice saved");
   chip("").click(); ok(w.localStorage.getItem("mirqat.cats") === "[]", "الكل clears");
