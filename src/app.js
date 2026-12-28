@@ -77,18 +77,37 @@ function refreshHome() {
 // ---------- اختيار الأسئلة ----------
 function tierOf(level) { return Math.ceil(level / 3); }
 function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+// المجموعة المختارة: «الكل» أو مجال واحد؛ كل أسئلة الجولة تبقى في المجموعة
+var SETS = (window.QUESTIONS.sets || [{ name: "الكل", all: true }]).filter(function (st) { return setSize(st.name) >= LEVELS; });
+function setSize(name) { return BANK.filter(function (q) { return name === "الكل" || q.set === name; }).length; }
+var currentSet = store.get("set", "الكل");
+if (!SETS.some(function (st) { return st.name === currentSet; })) currentSet = "الكل";
+function inSet(q) { return currentSet === "الكل" || q.set === currentSet; }
+function remaining() { return BANK.filter(function (q) { return inSet(q) && game.used.indexOf(q.id) < 0; }); }
 function pickQuestion(tier) {
-  var seen = store.get("seen", []);
-  var pool = BANK.filter(function (q) { return q.tier === tier && game.used.indexOf(q.id) < 0; });
+  var pool = remaining();
   if (!pool.length) return null;
+  // نفس المستوى إن وُجد، وإلا أقرب مستوى (عند التساوي: الأسهل)
+  var best = Infinity;
+  pool.forEach(function (q) { var dd = Math.abs(q.tier - tier) * 2 + (q.tier > tier ? 1 : 0); if (dd < best) best = dd; });
+  pool = pool.filter(function (q) { return Math.abs(q.tier - tier) * 2 + (q.tier > tier ? 1 : 0) === best; });
+  var seen = store.get("seen", []);
   var fresh = pool.filter(function (q) { return seen.indexOf(q.id) < 0; });
-  if (!fresh.length) { // استنفدنا هذا المستوى: ننسى ما رأيناه منه
-    seen = seen.filter(function (id) { return !BANK.some(function (q) { return q.id === id && q.tier === tier; }); });
-    store.set("seen", seen); fresh = pool;
+  if (!fresh.length) { // رأى اللاعب كل هذه الأسئلة: ننساها ونبدأ دورة جديدة
+    var ids = pool.map(function (q) { return q.id; });
+    store.set("seen", seen.filter(function (id) { return ids.indexOf(id) < 0; })); fresh = pool;
   }
   var q = fresh[Math.floor(Math.random() * fresh.length)];
   game.used.push(q.id);
   return q;
+}
+function renderSets() {
+  var h = "";
+  SETS.forEach(function (st) {
+    h += '<button class="chipbtn' + (st.name === currentSet ? " on" : "") + '" data-set="' + esc(st.name) + '">' + esc(st.name) +
+      ' <small>' + setSize(st.name) + "</small></button>";
+  });
+  $("sets").innerHTML = h;
 }
 
 // ---------- الجولة ----------
@@ -116,7 +135,8 @@ function paintLadder() {
 function loadQuestion(q) {
   game.q = q; game.locked = false;
   game.order = shuffle([0, 1, 2, 3]);
-  $("qlevel").textContent = "السؤال " + game.level + " من " + LEVELS + " · " + POINTS[game.level - 1].toLocaleString("fr-FR") + " نقطة";
+  $("qlevel").textContent = "السؤال " + game.level + " من " + LEVELS + " · " + POINTS[game.level - 1].toLocaleString("fr-FR") + " نقطة" +
+    (currentSet === "الكل" ? "" : " · " + currentSet);
   $("qfield").textContent = q.field;
   $("qtext").innerHTML = fmt(q.q);
   $("hintBox").classList.add("hidden");
@@ -126,7 +146,7 @@ function loadQuestion(q) {
     h += '<button class="ans" data-o="' + oi + '"><span class="k">' + LETTERS[pos] + "</span><span>" + fmt(q.options[oi]) + "</span></button>";
   });
   $("answers").innerHTML = h;
-  $("lfSwap").disabled = !game.life.swap || !BANK.some(function (x) { return x.tier === q.tier && game.used.indexOf(x.id) < 0; });
+  $("lfSwap").disabled = !game.life.swap || !remaining().length;
   $("lf50").disabled = !game.life.fifty; $("lfHint").disabled = !game.life.hint;
   paintLadder(); startTimer();
 }
@@ -212,9 +232,7 @@ function next() {
   $("panel").classList.add("hidden");
   if (game.over) { newGame(); return; }
   game.level++;
-  var q = pickQuestion(tierOf(game.level));
-  if (!q) { game.used = []; q = pickQuestion(tierOf(game.level)); }
-  loadQuestion(q);
+  loadQuestion(pickQuestion(tierOf(game.level)));
 }
 
 function quit() {
@@ -262,6 +280,7 @@ function useSwap() {
 function rulesHtml() {
   return "<h2>كيف تُلعب مرقاة فيبوناتشي؟</h2><ul>" +
     "<li>تصعد 15 درجة، في كل درجة سؤال بأربعة خيارات وجواب صحيح واحد. الأسئلة تزداد صعوبة كل 3 درجات.</li>" +
+    "<li>اختر قبل البدء <b>مجموعة</b>: رياضيات أو منطق أو احتمالات، فتبقى كل أسئلة الجولة في ذلك المجال. «الكل» يخلط كل المجالات، ومنها الفيزياء والكيمياء والأحياء والمعلوميات. الرقم بجانب كل مجموعة هو عدد أسئلتها.</li>" +
     "<li>الأسئلة تعتمد على الاستدلال لا على الحفظ: احتمالات، منطق، فيزياء، كيمياء، أحياء، معلوميات، وألغاز.</li>" +
     "<li>النقاط تتبع متتالية فيبوناتشي: 100، 200، 300، 500، 800… حتى 98 700 نقطة في القمة.</li>" +
     "<li>الدرجتان 5 و10 <b>محطتان آمنتان ◆</b>: إذا أخطأت بعد بلوغ إحداهما تحتفظ بنقاطها.</li>" +
@@ -281,6 +300,11 @@ function settingsHtml() {
 // ---------- الأحداث ----------
 function tap(el, fn) { el.addEventListener("click", function (e) { e.preventDefault(); fn(e); }); }
 tap($("btnStart"), newGame);
+$("sets").addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest(".chipbtn"); if (!b) return;
+  currentSet = b.getAttribute("data-set"); store.set("set", currentSet); renderSets();
+});
+renderSets();
 tap($("btnRules"), function () { openModal(rulesHtml()); });
 tap($("btnSettings"), function () { openModal(settingsHtml()); });
 tap($("modalClose"), closeModal);

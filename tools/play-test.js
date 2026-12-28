@@ -86,6 +86,29 @@ const POINTS = [100,200,300,500,800,1300,2100,3400,5500,8900,14400,23300,37700,6
   }
   ok(repeats === 0, "no repeats in a game");
   console.log("distinct questions met in 25 games:", seenIds.size, "of", bank.length);
+  // 5ب) المجموعات: كل أسئلة الجولة من المجموعة، 15 سؤالا مختلفا، والصعوبة لا تنزل إلا اضطرارا
+  const setBtns = [...d.querySelectorAll("#sets .chipbtn")].map(b => b.dataset.set);
+  ok(JSON.stringify(setBtns) === JSON.stringify(["الكل", "رياضيات", "منطق", "احتمالات"]), "sets shown: " + setBtns);
+  for (const st of ["رياضيات", "منطق", "احتمالات"]) {
+    for (let g = 0; g < 12; g++) {
+      w.Mirqat.back(); w.Mirqat.back();
+      if (!$("panel").classList.contains("hidden")) { $("pHome").click(); }
+      [...d.querySelectorAll("#sets .chipbtn")].find(b => b.dataset.set === st).click();
+      $("btnStart").click(); const ids = []; let swapped = false;
+      for (let lvl = 1; lvl <= 15; lvl++) {
+        if (g % 3 === 0 && lvl === 15 && !$("lfSwap").disabled) { const b4 = curQ(); $("lfSwap").click(); $("cfYes").click(); ok(curQ().id !== b4.id, "swap in set"); swapped = true; }
+        const q = clickAns(true); ids.push(q.id); ok(q.set === st, `question ${q.id} in set ${st}`);
+        ok($("qlevel").textContent.includes(st), "set name shown");
+        await sleep(460); if (lvl < 15) $("pNext").click();
+      }
+      ok(new Set(ids).size === 15, "15 distinct in " + st);
+      ok($("pTitle").textContent.includes("قمة"), "set game reaches the top: " + st);
+    }
+  }
+  $("pHome").click();
+  [...d.querySelectorAll("#sets .chipbtn")].find(b => b.dataset.set === "الكل").click();
+  ok(w.localStorage.getItem("mirqat.set") === JSON.stringify("الكل"), "set choice saved");
+
   // 6) الحاسبة: المحلل
   const C = w.Calc, ev = (s, o) => C.evaluate(s, o);
   const near = (a, b) => Math.abs(a - b) < 1e-9 * Math.max(1, Math.abs(b));

@@ -27,7 +27,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .btn.ghost{background:transparent}
 
 /* الرئيسية */
-#home{align-items:center;justify-content:center;
+#home{align-items:safe center;justify-content:center;overflow-y:auto;
   background:radial-gradient(ellipse at 50% 30%,#1f3560 0%,var(--bg) 70%)}
 .home-box{text-align:center;padding:12px}
 .logo{width:72px;height:72px;margin:0 auto 4px;border-radius:50%;display:grid;place-items:center;
@@ -37,6 +37,13 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
 .tag{margin:.1em 0 .8em;color:var(--mute)}
 .home-btns{display:flex;flex-direction:column;gap:10px;align-items:center}
+.setrow-home{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.setlbl{color:var(--mute);font-size:.95em}
+.sets{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.chipbtn{height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.chipbtn small{color:var(--mute);font-weight:400;font-size:.8em}
+.chipbtn.on{background:var(--gold);color:#2a1d00;border-color:#c99a2e}
+.chipbtn.on small{color:#4a3600}
 .best{color:var(--mute);margin-top:.8em;min-height:1.4em}
 
 /* اللعب */
@@ -143,4 +150,5 @@ h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
   h1{font-size:1.9em}
   .logo{width:56px;height:56px}.logo span{width:48px;height:48px;font-size:28px}
   .home-btns{flex-direction:row;flex-wrap:wrap;justify-content:center}
+  .setrow-home{margin-bottom:8px}.chipbtn{height:32px}.tag{margin-bottom:.4em}
 }
