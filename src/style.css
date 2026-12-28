@@ -44,6 +44,9 @@ h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
 .chipbtn small{color:var(--mute);font-weight:400;font-size:.8em}
 .chipbtn.on{background:var(--gold);color:#2a1d00;border-color:#c99a2e}
 .chipbtn.on small{color:#4a3600}
+.setnote{margin:-4px 0 8px;min-height:1.2em;font-size:.88em;color:var(--mute)}
+.setnote.warn{color:#ffb3b5}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
 .best{color:var(--mute);margin-top:.8em;min-height:1.4em}
 
 /* اللعب */

@@ -78,11 +78,15 @@ function refreshHome() {
 function tierOf(level) { return Math.ceil(level / 3); }
 function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 // المجموعة المختارة: «الكل» أو مجال واحد؛ كل أسئلة الجولة تبقى في المجموعة
-var SETS = (window.QUESTIONS.sets || [{ name: "الكل", all: true }]).filter(function (st) { return setSize(st.name) >= LEVELS; });
-function setSize(name) { return BANK.filter(function (q) { return name === "الكل" || q.set === name; }).length; }
-var currentSet = store.get("set", "الكل");
-if (!SETS.some(function (st) { return st.name === currentSet; })) currentSet = "الكل";
-function inSet(q) { return currentSet === "الكل" || q.set === currentSet; }
+// المجالات: يختار اللاعب أي تركيبة منها؛ لا شيء مختار = كل المجالات
+var CATS = (window.QUESTIONS.sets || []).filter(function (st) { return !st.all; }).map(function (st) { return st.name; })
+  .filter(function (n) { return catSize([n]) > 0; });
+function catSize(list) { return BANK.filter(function (q) { return !list.length || list.indexOf(q.set) >= 0; }).length; }
+var chosen = store.get("cats", null);
+if (!Array.isArray(chosen)) { var old = store.get("set", "الكل"); chosen = CATS.indexOf(old) >= 0 ? [old] : []; }
+chosen = chosen.filter(function (n) { return CATS.indexOf(n) >= 0; });
+function inSet(q) { return !chosen.length || chosen.indexOf(q.set) >= 0; }
+function chosenLabel() { return !chosen.length ? "" : chosen.length === 1 ? chosen[0] : chosen.join(" + "); }
 function remaining() { return BANK.filter(function (q) { return inSet(q) && game.used.indexOf(q.id) < 0; }); }
 function pickQuestion(tier) {
   var pool = remaining();
@@ -102,17 +106,23 @@ function pickQuestion(tier) {
   return q;
 }
 function renderSets() {
-  var h = "";
-  SETS.forEach(function (st) {
-    h += '<button class="chipbtn' + (st.name === currentSet ? " on" : "") + '" data-set="' + esc(st.name) + '">' + esc(st.name) +
-      ' <small>' + setSize(st.name) + "</small></button>";
+  var h = '<button class="chipbtn' + (!chosen.length ? " on" : "") + '" data-set="">الكل <small>' + BANK.length + "</small></button>";
+  CATS.forEach(function (n) {
+    h += '<button class="chipbtn' + (chosen.indexOf(n) >= 0 ? " on" : "") + '" data-set="' + esc(n) + '" aria-pressed="' + (chosen.indexOf(n) >= 0) + '">' +
+      (chosen.indexOf(n) >= 0 ? "✓ " : "") + esc(n) + " <small>" + catSize([n]) + "</small></button>";
   });
   $("sets").innerHTML = h;
+  var n = catSize(chosen), enough = n >= LEVELS;
+  $("btnStart").disabled = !enough;
+  $("setNote").textContent = enough ? (chosen.length ? "أسئلة الجولة من: " + chosenLabel() + " (" + n + " سؤالا)" : "") :
+    "المجالات المختارة فيها " + n + " سؤالا فقط، والجولة تحتاج " + LEVELS + ". أضف مجالا آخر.";
+  $("setNote").classList.toggle("warn", !enough);
 }
 
 // ---------- الجولة ----------
 var game = null, timerId = null;
 function newGame() {
+  if (catSize(chosen) < LEVELS) return;
   game = { level: 1, used: [], life: { fifty: true, hint: true, swap: true }, q: null, order: null, locked: false, over: false };
   ["lf50", "lfHint", "lfSwap"].forEach(function (id) { $(id).disabled = false; });
   buildLadder(); show("game"); loadQuestion(pickQuestion(1));
@@ -136,7 +146,7 @@ function loadQuestion(q) {
   game.q = q; game.locked = false;
   game.order = shuffle([0, 1, 2, 3]);
   $("qlevel").textContent = "السؤال " + game.level + " من " + LEVELS + " · " + POINTS[game.level - 1].toLocaleString("fr-FR") + " نقطة" +
-    (currentSet === "الكل" ? "" : " · " + currentSet);
+    (chosen.length ? " · " + chosenLabel() : "");
   $("qfield").textContent = q.field;
   $("qtext").innerHTML = fmt(q.q);
   $("hintBox").classList.add("hidden");
@@ -280,7 +290,7 @@ function useSwap() {
 function rulesHtml() {
   return "<h2>كيف تُلعب مرقاة فيبوناتشي؟</h2><ul>" +
     "<li>تصعد 15 درجة، في كل درجة سؤال بأربعة خيارات وجواب صحيح واحد. الأسئلة تزداد صعوبة كل 3 درجات.</li>" +
-    "<li>اختر قبل البدء <b>مجموعة</b>: رياضيات أو منطق أو احتمالات، فتبقى كل أسئلة الجولة في ذلك المجال. «الكل» يخلط كل المجالات، ومنها الفيزياء والكيمياء والأحياء والمعلوميات. الرقم بجانب كل مجموعة هو عدد أسئلتها.</li>" +
+    "<li>اختر قبل البدء <b>المجالات</b> التي تريدها، مجالا واحدا أو أكثر (مثلا رياضيات + منطق)، فتكون كل أسئلة الجولة منها. إذا لم تختر شيئا، أو اخترت «الكل»، تأتي الأسئلة من كل المجالات. الرقم بجانب كل مجال هو عدد أسئلته، والجولة تحتاج 15 سؤالا على الأقل.</li>" +
     "<li>الأسئلة تعتمد على الاستدلال لا على الحفظ: احتمالات، منطق، فيزياء، كيمياء، أحياء، معلوميات، وألغاز.</li>" +
     "<li>النقاط تتبع متتالية فيبوناتشي: 100، 200، 300، 500، 800… حتى 98 700 نقطة في القمة.</li>" +
     "<li>الدرجتان 5 و10 <b>محطتان آمنتان ◆</b>: إذا أخطأت بعد بلوغ إحداهما تحتفظ بنقاطها.</li>" +
@@ -302,7 +312,11 @@ function tap(el, fn) { el.addEventListener("click", function (e) { e.preventDefa
 tap($("btnStart"), newGame);
 $("sets").addEventListener("click", function (e) {
   var b = e.target.closest && e.target.closest(".chipbtn"); if (!b) return;
-  currentSet = b.getAttribute("data-set"); store.set("set", currentSet); renderSets();
+  var n = b.getAttribute("data-set");
+  if (!n) chosen = [];
+  else if (chosen.indexOf(n) >= 0) chosen = chosen.filter(function (x) { return x !== n; });
+  else chosen = chosen.concat([n]);
+  store.set("cats", chosen); renderSets();
 });
 renderSets();
 tap($("btnRules"), function () { openModal(rulesHtml()); });
