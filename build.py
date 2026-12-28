@@ -15,7 +15,11 @@ bank = json.loads((R / "questions.json").read_text(encoding="utf-8"))
 qjs = "window.QUESTIONS=" + json.dumps(bank, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + ";"
 js = (src / "app.js").read_text(encoding="utf-8")
 calc = (src / "calc.js").read_text(encoding="utf-8")
-out = html.replace("/*STYLE*/", css).replace("/*QUESTIONS*/", qjs).replace("/*CALC*/", calc).replace("/*SCRIPT*/", js)
+# ملفات صوتية اختيارية تعوض الأصوات المولدة: src/sounds/<الاسم>.mp3 (انظر README)
+snd_dir = src / "sounds"
+snd_files = sorted(f.name for f in snd_dir.iterdir() if f.suffix.lower() in (".mp3", ".ogg", ".wav", ".m4a")) if snd_dir.exists() else []
+sound = "window.SOUND_FILES=" + json.dumps(snd_files) + ";\n" + (src / "sound.js").read_text(encoding="utf-8")
+out = html.replace("/*STYLE*/", css).replace("/*SOUND*/", sound).replace("/*QUESTIONS*/", qjs).replace("/*CALC*/", calc).replace("/*SCRIPT*/", js)
 # نسخة الويب (claude.ai) تحمل التطبيق مضغوطا لزر «تحميل التطبيق»؛ نسخة التطبيق لا تحمله
 import sys, zipfile, io
 apk = R / "android" / "build" / "mirqat.apk"
@@ -33,4 +37,9 @@ out = out.replace("/*APK*/", "")
 www = R / "android" / "app" / "src" / "main" / "assets" / "www"
 if www.parent.exists():
     www.mkdir(exist_ok=True); shutil.copy(R / "dist" / "index.html", www / "index.html")
+for target in ([R / "dist" / "sounds"] + ([www / "sounds"] if www.parent.exists() else [])):
+    if target.exists(): shutil.rmtree(target)
+    if snd_files:
+        target.mkdir(parents=True)
+        for f in snd_files: shutil.copy(snd_dir / f, target / f)
 print("dist/index.html", len(out) // 1024, "KB,", len(bank["questions"]), "questions")

@@ -142,6 +142,37 @@ const POINTS = [100,200,300,500,800,1300,2100,3400,5500,8900,14400,23300,37700,6
   ["sin", "3", "0", ")", "="].forEach(key); ok($("calcRes").textContent.includes("0.5"), "sin UI " + $("calcRes").textContent);
   ok(w.Mirqat.back() === true && $("calc").classList.contains("hidden"), "back closes calc");
   ok(!$("game").classList.contains("hidden") && d.querySelectorAll(".ans:not(:disabled)").length === 4, "question still playable after calc");
+  // 6ب) الأصوات مفعلة (jsdom بلا Web Audio): لحظة ترقب ثم الكشف، دون أعطال
+  w.close(); w = boot({ timer: false, sound: true }); d = w.document;
+  ok(typeof w.Sfx === "object" && w.Sfx.names.length === 11, "sound module loaded");
+  d.getElementById("btnStart").click();
+  {
+    const q = w.QUESTIONS.questions.find(q => q.q === d.getElementById("qtext").textContent);
+    const b = [...d.querySelectorAll(".ans")].find(b => +b.dataset.o === q.answer); b.click();
+    ok(b.classList.contains("pick") && !b.classList.contains("right"), "answer locked, not yet revealed");
+    await sleep(500);
+    ok(d.getElementById("panel").classList.contains("hidden"), "panel waits during suspense");
+    await sleep(1600);
+    ok(!d.getElementById("panel").classList.contains("hidden") && b.classList.contains("right") && !b.classList.contains("pick"), "revealed after pause");
+    // الرجوع إلى نص السؤال والأجوبة
+    d.getElementById("pPeek").click();
+    ok(d.getElementById("panel").classList.contains("hidden") && !d.getElementById("peekBack").classList.contains("hidden"), "peek shows question");
+    ok(d.querySelector(".ans.right") && d.getElementById("qtext").textContent === q.q, "question and coloured answers visible");
+    ok(w.Mirqat.back() === true && !d.getElementById("panel").classList.contains("hidden") && d.getElementById("peekBack").classList.contains("hidden"), "back returns to result");
+    d.getElementById("pPeek").click(); d.getElementById("peekBack").click();
+    ok(!d.getElementById("panel").classList.contains("hidden"), "peekBack button returns to result");
+    d.getElementById("pNext").click();
+    ok(d.getElementById("peekBack").classList.contains("hidden") && d.querySelectorAll(".ans:not(:disabled)").length === 4, "next question clean");
+    // الانسحاب يلون الجواب الصحيح ليُرى عند عرض السؤال
+    d.getElementById("btnQuit").click(); d.getElementById("doQuit").click();
+    const q2 = w.QUESTIONS.questions.find(q => q.q === d.getElementById("qtext").textContent);
+    ok(d.querySelector('.ans.right').dataset.o == q2.answer, "quit marks correct answer");
+    w.Mirqat.back(); w.Mirqat.back();
+    d.getElementById("btnSettings").click();
+    ok(d.querySelector('.switch[data-k="bed"]') && d.querySelector('.switch[data-k="bed"]').classList.contains("on"), "suspense music switch, on by default");
+    d.querySelector('.switch[data-k="bed"]').click();
+    ok(JSON.parse(w.localStorage.getItem("mirqat.settings")).bed === false, "bed setting saved");
+  }
   // 7) المؤقت
   w.close(); w = boot({ timer: true, sound: false }); d = w.document;
   d.getElementById("btnStart").click();

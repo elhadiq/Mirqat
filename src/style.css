@@ -155,3 +155,11 @@ h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
   .home-btns{flex-direction:row;flex-wrap:wrap;justify-content:center}
   .setrow-home{margin-bottom:8px}.chipbtn{height:32px}.tag{margin-bottom:.4em}
 }
+
+/* لحظة الترقب: الجواب المختار قبل كشفه */
+.ans.pick{background:#c98a1b;border-color:var(--gold2);color:#fff;animation:pick 0.7s ease-in-out infinite alternate}
+.ans.pick .k{background:rgba(255,255,255,.25);color:#fff}
+@keyframes pick{from{filter:brightness(.9)}to{filter:brightness(1.2)}}
+/* الرجوع إلى نص السؤال والأجوبة بعد النتيجة */
+.peekback{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:6;box-shadow:0 4px 18px rgba(0,0,0,.55)}
+#game.peeking #answers{padding-bottom:72px}

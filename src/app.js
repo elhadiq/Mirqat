@@ -53,26 +53,10 @@ function fmt(s) {
   return out + esc(s.slice(last));
 }
 
-// ---------- الصوت ----------
-var actx = null;
-function beep(freqs, dur) {
-  if (!settings.sound) return;
-  try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    var t = actx.currentTime;
-    freqs.forEach(function (f, i) {
-      var o = actx.createOscillator(), g = actx.createGain();
-      o.type = "sine"; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t + i * dur);
-      g.gain.exponentialRampToValueAtTime(0.18, t + i * dur + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + (i + 1) * dur);
-      o.connect(g); g.connect(actx.destination); o.start(t + i * dur); o.stop(t + (i + 1) * dur + 0.02);
-    });
-  } catch (e) {}
-}
-var sndOk = function () { beep([660, 880], 0.09); };
-var sndBad = function () { beep([300, 220], 0.16); };
-var sndWin = function () { beep([523, 659, 784, 1047], 0.12); };
+// ---------- الصوت (src/sound.js) ----------
+var Sfx = window.Sfx || { play: function () {}, startBed: function () {}, stopBed: function () {}, refresh: function () {}, config: function () {} };
+Sfx.config(function () { return !!settings.sound; }, function () { return settings.bed !== false; });
+var PAUSE = 1400; // لحظة الترقب بين اختيار الجواب وكشفه (حين تكون الأصوات مفعلة)
 
 // ---------- الشاشات ----------
 function show(id) {
@@ -145,7 +129,7 @@ function newGame() {
   if (catSize(chosen) < LEVELS) return;
   game = { level: 1, used: [], life: { fifty: true, hint: true, swap: true }, q: null, order: null, locked: false, over: false };
   ["lf50", "lfHint", "lfSwap"].forEach(function (id) { $(id).disabled = false; });
-  buildLadder(); show("game"); loadQuestion(pickQuestion(1));
+  unpeek(); buildLadder(); show("game"); Sfx.play("start"); loadQuestion(pickQuestion(1));
 }
 function buildLadder() {
   var h = "";
@@ -178,7 +162,7 @@ function loadQuestion(q) {
   $("answers").innerHTML = h;
   $("lfSwap").disabled = !game.life.swap || !remaining().length;
   $("lf50").disabled = !game.life.fifty; $("lfHint").disabled = !game.life.hint;
-  paintLadder(); startTimer();
+  paintLadder(); startTimer(); Sfx.startBed(game.level);
 }
 
 function startTimer() {
@@ -190,6 +174,7 @@ function startTimer() {
   timerId = setInterval(function () {
     left--; $("timerTxt").textContent = Math.max(left, 0);
     t.classList.toggle("low", left <= 10);
+    if (left > 0 && left <= 10) Sfx.play("tick");
     if (left <= 0) { stopTimer(); answer(-1); }
   }, 1000);
 }
@@ -202,17 +187,26 @@ function wonPoints() { return game.level > 1 ? POINTS[game.level - 2] : 0; }
 
 function answer(oi) {
   if (game.locked) return;
-  game.locked = true; stopTimer();
-  var q = game.q, right = oi === q.answer;
+  game.locked = true; stopTimer(); Sfx.stopBed();
+  var q = game.q;
   Array.prototype.forEach.call(document.querySelectorAll(".ans"), function (b) {
-    var o = +b.getAttribute("data-o"); b.disabled = true;
+    b.disabled = true; if (+b.getAttribute("data-o") === oi) b.classList.add("pick");
+  });
+  // لحظة ترقب قبل كشف الجواب، مثل برامج المسابقات
+  if (oi !== -1 && settings.sound) { Sfx.play("lock", game.level); setTimeout(function () { reveal(oi); }, PAUSE); }
+  else reveal(oi);
+}
+function reveal(oi) {
+  var q = game.q, right = oi === q.answer, last = game.level === LEVELS;
+  Array.prototype.forEach.call(document.querySelectorAll(".ans"), function (b) {
+    var o = +b.getAttribute("data-o"); b.classList.remove("pick");
     if (o === q.answer) b.classList.add("right");
     else if (o === oi) b.classList.add("wrong");
   });
   var seen = store.get("seen", []); if (seen.indexOf(q.id) < 0) { seen.push(q.id); store.set("seen", seen); }
   store.set("answered", store.get("answered", 0) + 1);
-  if (right) { store.set("correct", store.get("correct", 0) + 1); sndOk(); }
-  else sndBad();
+  if (right) { store.set("correct", store.get("correct", 0) + 1); if (!last) Sfx.play(SAFE.indexOf(game.level) >= 0 ? "safe" : "correct", game.level); }
+  else Sfx.play("wrong");
   setTimeout(function () { showResult(right, oi === -1); }, 450);
 }
 
@@ -234,7 +228,7 @@ function showResult(right, timeout) {
       ("رصيدك الآن: " + pts.toLocaleString("fr-FR") + " نقطة" + (safeNow ? " · بلغت محطة آمنة، هذه النقاط مضمونة" : ""));
     $("pNext").textContent = last ? "جولة جديدة" : "السؤال التالي";
     $("pNext").classList.remove("hidden");
-    if (last) { endGame(pts, true); sndWin(); }
+    if (last) { endGame(pts, true); Sfx.play("win"); }
   } else {
     title.className = "bad";
     var correctText = q.options[q.answer];
@@ -258,10 +252,17 @@ function endGame(points, won) {
   if (won) store.set("wins", store.get("wins", 0) + 1);
 }
 
+function peek(on) { // يخفي النتيجة مؤقتا ليظهر نص السؤال والأجوبة بألوانها
+  if (on || peeking()) $("panel").classList.toggle("hidden", on);
+  unpeek(); if (on) { $("peekBack").classList.remove("hidden"); $("game").classList.add("peeking"); }
+}
+function unpeek() { $("peekBack").classList.add("hidden"); $("game").classList.remove("peeking"); }
+function peeking() { return !$("peekBack").classList.contains("hidden"); }
 function next() {
-  $("panel").classList.add("hidden");
+  unpeek(); $("panel").classList.add("hidden");
   if (game.over) { newGame(); return; }
   game.level++;
+  Sfx.play("step", game.level);
   loadQuestion(pickQuestion(tierOf(game.level)));
 }
 
@@ -272,8 +273,11 @@ function quit() {
   openModal("<h2>الانسحاب</h2><p>إذا انسحبت الآن تحتفظ بـ <b>" + pts.toLocaleString("fr-FR") + "</b> نقطة. هل تنسحب؟</p>" +
     '<div class="panel-btns"><button class="btn primary" id="doQuit">نعم، أنسحب</button></div>');
   $("doQuit").onclick = function () {
-    stopTimer(); endGame(pts, false); closeModal();
+    stopTimer(); Sfx.stopBed(); Sfx.play("quit"); endGame(pts, false); closeModal();
     var q = game.q;
+    Array.prototype.forEach.call(document.querySelectorAll(".ans"), function (b) {
+      b.disabled = true; if (+b.getAttribute("data-o") === q.answer) b.classList.add("right");
+    });
     $("pTitle").className = "ok"; $("pTitle").textContent = "انسحبت برصيد " + pts.toLocaleString("fr-FR") + " نقطة";
     $("pExplain").innerHTML = "جواب السؤال الذي توقفت عنده: <b>" + fmt(q.options[q.answer]) + "</b>. " + fmt(q.explain);
     $("pSolution").innerHTML = solutionHtml(q); $("pSolution").classList.add("hidden");
@@ -287,7 +291,7 @@ function quit() {
 // ---------- وسائل المساعدة ----------
 function useFifty() {
   if (!game.life.fifty || game.locked) return;
-  game.life.fifty = false; $("lf50").disabled = true;
+  game.life.fifty = false; $("lf50").disabled = true; Sfx.play("lifeline");
   var wrong = shuffle([0, 1, 2, 3].filter(function (o) { return o !== game.q.answer; })).slice(0, 2);
   Array.prototype.forEach.call(document.querySelectorAll(".ans"), function (b) {
     if (wrong.indexOf(+b.getAttribute("data-o")) >= 0) { b.classList.add("gone"); b.disabled = true; }
@@ -295,14 +299,14 @@ function useFifty() {
 }
 function useHint() {
   if (!game.life.hint || game.locked) return;
-  game.life.hint = false; $("lfHint").disabled = true;
+  game.life.hint = false; $("lfHint").disabled = true; Sfx.play("lifeline");
   var h = $("hintBox"); h.innerHTML = "تلميح: " + fmt(game.q.hint); h.classList.remove("hidden");
   $("qbox").scrollTop = $("qbox").scrollHeight;
 }
 function useSwap() {
   if (!game.life.swap || game.locked) return;
   var q = pickQuestion(game.q.tier); if (!q) return;
-  game.life.swap = false;
+  game.life.swap = false; Sfx.play("lifeline");
   loadQuestion(q); $("lfSwap").disabled = true;
 }
 
@@ -316,15 +320,17 @@ function rulesHtml() {
     "<li>الدرجتان 5 و10 <b>محطتان آمنتان ◆</b>: إذا أخطأت بعد بلوغ إحداهما تحتفظ بنقاطها.</li>" +
     "<li>يمكنك <b>الانسحاب</b> في أي سؤال والاحتفاظ بما ربحته.</li>" +
     "<li>لك ثلاث وسائل مساعدة، كل واحدة مرة في الجولة: <b>½</b> حذف خيارين خاطئين، <b>؟</b> تلميح، <b>⇄</b> تبديل السؤال بآخر من المستوى نفسه. كل وسيلة تطلب التأكيد قبل استعمالها.</li>" +
-    "<li>بعد كل جواب يظهر الشرح. وعند الخطأ يظهر <b>الحل المفصل</b> خطوة بخطوة.</li>" +
+    "<li>بعد كل جواب يظهر الشرح. وعند الخطأ يظهر <b>الحل المفصل</b> خطوة بخطوة. وزر <b>عرض السؤال</b> يعيدك إلى نص السؤال والأجوبة ملونة، ثم ترجع إلى النتيجة بزر «العودة إلى النتيجة» أو بزر الرجوع في الهاتف.</li>" +
+    "<li>المؤثرات الصوتية مولدة داخل اللعبة: موسيقى ترقب أثناء التفكير، ولحظة توتر قصيرة بعد اختيار الجواب قبل كشفه. يمكن إيقافها من الإعدادات.</li>" +
     "<li>زر <b>√x حاسبة</b> يفتح حاسبة علمية متى شئت، دون أن يُحسب من وسائل المساعدة: الدوال المثلثية، ln و log، الجذر، القوى، العاملي !، والتوفيقات nCr. وتعرض النتيجة على شكل كسر حين يكون بسيطا (مثلا 0,375 = 3/8).</li>" +
     "<li>المؤقت اختياري من الإعدادات، ويستمر أثناء استعمال الحاسبة.</li></ul>";
 }
 function settingsHtml() {
   return "<h2>الإعدادات</h2>" +
     '<div class="setrow"><span>مؤقت لكل سؤال (من 45 إلى 150 ثانية حسب المستوى)</span><button class="switch' + (settings.timer ? " on" : "") + '" data-k="timer" aria-label="المؤقت"></button></div>' +
-    '<div class="setrow"><span>الأصوات</span><button class="switch' + (settings.sound ? " on" : "") + '" data-k="sound" aria-label="الأصوات"></button></div>' +
-    '<p class="credits">بنك الأسئلة: ' + BANK.length + " سؤالا. الخط: Noto Naskh Arabic (رخصة SIL OFL).</p>";
+    '<div class="setrow"><span>المؤثرات الصوتية</span><button class="switch' + (settings.sound ? " on" : "") + '" data-k="sound" aria-label="المؤثرات الصوتية"></button></div>' +
+    '<div class="setrow"><span>موسيقى الترقب أثناء التفكير</span><button class="switch' + (settings.bed !== false ? " on" : "") + '" data-k="bed" aria-label="موسيقى الترقب"></button></div>' +
+    '<p class="credits">بنك الأسئلة: ' + BANK.length + " سؤالا. الخط: Noto Naskh Arabic (رخصة SIL OFL). الأصوات: مولدة بالكود، تأليف خاص باللعبة.</p>";
 }
 
 // ---------- الأحداث ----------
@@ -372,7 +378,11 @@ tap($("btnHomeCalc"), function () { window.Calc.open(); });
 $("modal").addEventListener("click", function (e) {
   if (e.target.id === "modal") { closeModal(); return; }
   var sw = e.target.closest && e.target.closest(".switch");
-  if (sw) { var k = sw.getAttribute("data-k"); settings[k] = !settings[k]; store.set("settings", settings); sw.classList.toggle("on", settings[k]); }
+  if (sw) {
+    var k = sw.getAttribute("data-k"); settings[k] = k === "bed" ? settings.bed === false : !settings[k];
+    store.set("settings", settings); sw.classList.toggle("on", settings[k]);
+    if (k === "sound" || k === "bed") Sfx.refresh();
+  }
 });
 $("answers").addEventListener("click", function (e) {
   var b = e.target.closest(".ans"); if (!b || b.disabled) return; answer(+b.getAttribute("data-o"));
@@ -387,7 +397,9 @@ tap($("lfHint"), function () { askLife("hint", "ستُظهر وسيلة <b>؟</b
 tap($("lfSwap"), function () { askLife("swap", "ستبدّل وسيلة <b>⇄</b> هذا السؤال بسؤال آخر من المستوى نفسه.", useSwap); });
 tap($("btnQuit"), quit);
 tap($("pNext"), next);
-tap($("pHome"), function () { stopTimer(); $("panel").classList.add("hidden"); show("home"); refreshHome(); });
+tap($("pPeek"), function () { peek(true); });
+tap($("peekBack"), function () { peek(false); });
+tap($("pHome"), function () { stopTimer(); Sfx.stopBed(); unpeek(); $("panel").classList.add("hidden"); show("home"); refreshHome(); });
 tap($("pToggleSol"), function () {
   var s = $("pSolution"), hid = s.classList.toggle("hidden");
   $("pToggleSol").textContent = hid ? "الحل المفصل" : "إخفاء الحل";
@@ -395,6 +407,7 @@ tap($("pToggleSol"), function () {
 // زر الرجوع في أندرويد/المتصفح: يغلق النوافذ أولا
 window.addEventListener("popstate", function () {
   if (window.Calc && window.Calc.isOpen()) window.Calc.close();
+  else if (peeking()) peek(false);
   else if (!$("modal").classList.contains("hidden")) closeModal();
   else if ($("game").classList.contains("active") && $("panel").classList.contains("hidden")) quit();
   history.pushState(null, "", location.href);
@@ -403,6 +416,7 @@ history.pushState(null, "", location.href);
 window.__fmt = fmt;
 window.Mirqat = { back: function () {
   if (window.Calc && window.Calc.isOpen()) { window.Calc.close(); return true; }
+  if (peeking()) { peek(false); return true; }
   if (!$("modal").classList.contains("hidden")) { closeModal(); return true; }
   if ($("game").classList.contains("active")) { if ($("panel").classList.contains("hidden")) quit(); else { $("panel").classList.add("hidden"); show("home"); refreshHome(); } return true; }
   return false;
