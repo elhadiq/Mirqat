@@ -361,6 +361,70 @@ check("t5-12coins", (cases_ok, 3 ** 2 < 24 <= 3 ** 3), "3")
 qq = 0.1
 check("t5-hardy", round(2 * (1 - qq) * qq, 4), "18%")
 
+# --- أسئلة الإصدار 0.4 ---
+check("p1-hearts", F(13, 52), "1/4")
+check("p2-product", F(sum(a * b % 2 == 0 for a, b in dice), 36), "3/4")
+pd = F(1, 3); ph = pd * 1 + (1 - pd) * F(1, 2)
+check("p3-twoheaded", pd / ph, "1/2")
+# القياس: عالم تتحقق فيه المقدمتان ولا قطة تطير
+world = {"cat": {"mammal"}, "bat": {"mammal", "flies"}}
+prem = all("mammal" in v for k, v in world.items() if k == "cat") and any("flies" in v and "mammal" in v for v in world.values())
+check("l1-syllogism", (prem, any("flies" in world["cat"] for _ in [0])), "لا يلزم عنهما أن بعض القطط تطير")
+days = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+check("l1-days", days[(days.index("الخميس") + 4) % 7], days[(days.index("الخميس") + 4) % 7])
+assert days[(days.index("الخميس") + 4) % 7] == "الاثنين"
+# الصناديق: لكل اختيار صندوق ولكل توزيع خاطئ البطاقات، هل تحدد الفاكهة المسحوبة التوزيع؟
+labels = ["A", "O", "M"]
+dera = [p for p in itertools.permutations(labels) if all(p[i] != labels[i] for i in range(3))]   # المحتوى الحقيقي لكل صندوق
+def works(box):
+    outs = {}
+    for p in dera:
+        fruits = {"A": ["A"], "O": ["O"], "M": ["A", "O"]}[p[box]]
+        for f in fruits: outs.setdefault(f, set()).add(p)
+    return all(len(v) == 1 for v in outs.values())
+check("l2-fruitboxes", [labels[b] for b in range(3) if works(b)], "من الصندوق المكتوب عليه «خليط»")
+check("l2-promise", [(p_, q_) for p_ in (1, 0) for q_ in (1, 0) if not imp(p_, q_)], "نجح الابن ولم يشترِ له الدراجة")
+# القبعات: كل التوزيعات من 3 بيضاء و 2 سوداء
+worlds = [w for w in itertools.product("WB", repeat=3) if w.count("B") <= 2]   # (أ, ب, ج)
+def c_knows(w): return w[0] == "B" and w[1] == "B"
+w1 = [w for w in worlds if not c_knows(w)]
+def b_knows(w): return len({x[1] for x in w1 if x[0] == w[0]}) == 1
+w2 = [w for w in w1 if not b_knows(w)]
+check("l4-hats", sorted({w[0] for w in w2}), "قبعتي بيضاء")
+assert {w[0] for w in w2} == {"W"}
+sol = [(a, b, c) for a, b, c in itertools.product([1, 0], repeat=3)
+       if a == (not b) and b == (not c) and c == ((not a) and (not b))]
+check("l5-three", sol, "ب صادق، و أ و ج كاذبان")
+assert sol == [(0, 1, 0)]
+@lru_cache(None)
+def drops(e, n):
+    if n == 0: return 0
+    if e == 1: return n
+    return 1 + min(max(drops(e - 1, k - 1), drops(e, n - k)) for k in range(1, n + 1))
+check("l5-eggs", drops(2, 100), "14")
+import heapq
+times = (1, 2, 5, 10); start = (frozenset(range(4)), 0); seen_ = {}
+pq = [(0, start)]; bestT = None
+while pq:
+    t, (left, side) = heapq.heappop(pq)
+    if not left: bestT = t; break
+    if seen_.get((left, side), 1e9) <= t: continue
+    seen_[(left, side)] = t
+    here = left if side == 0 else frozenset(range(4)) - left
+    for k in (1, 2):
+        for grp in itertools.combinations(sorted(here), k):
+            nl = left - set(grp) if side == 0 else left | set(grp)
+            heapq.heappush(pq, (t + max(times[i] for i in grp), (frozenset(nl), 1 - side)))
+check("l5-bridge", bestT, "17 دقيقة")
+ppl = list(range(1, 11)); i = 0
+while len(ppl) > 1:
+    i = (i + 1) % len(ppl); ppl.pop(i); i %= len(ppl)
+check("m5-josephus", ppl[0], "5")
+from math import comb
+reg = [1 + comb(n, 2) + comb(n, 4) for n in range(1, 7)]
+check("m5-circle", reg, str(reg[-1]))
+assert reg == [1, 2, 4, 8, 16, 31]
+
 missing = sorted(set(bank) - set(globals().get("_seen", set())))
 print(f"\n{ok} OK, {fail} FAIL, {len(bank)} questions in bank")
 sys.exit(1 if fail else 0)
