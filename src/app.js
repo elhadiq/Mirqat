@@ -18,16 +18,36 @@ var settings = store.get("settings", { timer: false, sound: true });
 
 // ---------- النص: عزل الصيغ الرياضية لتبقى من اليسار إلى اليمين ----------
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-var ATOM = "0-9A-Za-z\u00B2\u00B3\u00B9\u2070-\u209F\u1D2C-\u1D6A\u221A\u03B1-\u03C9\u03A3\u221E";
+var ATOM = "0-9A-Za-z\u00B0%\u00B2\u00B3\u00B9\u2070-\u209F\u1D2C-\u1D6A\u221A\u03B1-\u03C9\u03A3\u221E";
 var MID = ATOM + " .,+\\-\u2212\u00D7\u00F7=\u2261\u2248<>\u2264\u2265\u21D2\u27F9\u21D4\u2192\u2194\u2295\u2229\u222A/()|'\u00B7!_\u2026\\[\\]\u2260";
 var MATH = new RegExp("[" + ATOM + "(\\[][" + MID + "]*[" + ATOM + ")!\\]\u2026]|[" + ATOM + "]", "g");
+function unmatched(t) { // موضع أول قوس لا مقابل له، أو -1
+  var st = [];
+  for (var i = 0; i < t.length; i++) {
+    var c = t[i];
+    if (c === "(" || c === "[") st.push(i);
+    else if (c === ")" || c === "]") { if (!st.length) return i; st.pop(); }
+  }
+  return st.length ? st[0] : -1;
+}
+function bal(t) { var b = 0; for (var i = 0; i < t.length; i++) { var c = t[i]; if (c === "(" || c === "[") b++; else if (c === ")" || c === "]") b--; } return b; }
 function fmt(s) {
   s = String(s); var out = "", last = 0, m;
   MATH.lastIndex = 0;
   while ((m = MATH.exec(s))) {
-    out += esc(s.slice(last, m.index));
+    var t = m[0], pre = "", post = "";
+    // قوس لا يقابله قوس داخل الصيغة نفسه يبقى في النص العربي حتى يُعكس اتجاهه صحيحا
+    while (/^[(\[]/.test(t) && bal(t) > 0) { pre += t[0]; t = t.slice(1); }
+    while (/[)\]]$/.test(t) && bal(t) < 0) { post = t[t.length - 1] + post; t = t.slice(0, -1); }
+    var cut = unmatched(t);
+    if (cut >= 0) { // قوس مفتوح لا يُغلق داخل الصيغة: نقطع الصيغة قبله
+      var head = t.slice(0, cut), ws = head.match(/\s*$/)[0];
+      post = ws + t.slice(cut) + post; t = head.slice(0, head.length - ws.length);
+    }
+    out += esc(s.slice(last, m.index)) + esc(pre);
     // لا نعزل الأعداد البسيطة (يبقى سياقها العربي طبيعيا)
-    out += /^[0-9]+$/.test(m[0]) ? m[0] : '<span class="m">' + esc(m[0]) + "</span>";
+    out += (t === "" || /^[0-9]+$/.test(t)) ? esc(t) : '<span class="m">' + esc(t) + "</span>";
+    out += esc(post);
     last = m.index + m[0].length;
   }
   return out + esc(s.slice(last));

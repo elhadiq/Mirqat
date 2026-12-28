@@ -115,7 +115,7 @@ def q(n):
     return p
 nmin = next(n for n in range(1, 100) if q(n) < F(1, 2))
 check("t3-birthday", (nmin, float(1 - q(nmin))), str(nmin))
-check("t3-hilbert", "n→n+1", "نعم: ينتقل نزيل كل غرفة n إلى الغرفة n + 1")
+check("t3-hilbert", "n→n+1", "نعم: ينتقل كل نزيل إلى الغرفة التي تلي غرفته")
 # الحلاق: لا قيمة منطقية لـ «يحلق لنفسه» تحقق الشرط shaves(b,b) ⇔ ¬shaves(b,b)
 check("t3-barber", [v for v in (0, 1) if v == (not v)], "لا يمكن أن يوجد مثل هذا الحلاق")
 sols = [(a, b) for a, b in itertools.product([1, 0], repeat=2) if a == (not a and not b)]  # 1=صادق
@@ -123,7 +123,7 @@ check("t3-knights", sols, "علي كاذب وسعيد صادق")
 # أول يوم عمل: نحاكي كل أيام البداية (0=الاثنين … 5=السبت، 6=الأحد)
 firstwork = lambda s: s if s <= 4 else 0
 check("t3-workday", F(sum(firstwork(s) == 0 for s in range(7)), 7), "3/7")
-check("t3-evens", len({2 * n for n in range(1000)}) == 1000 and {2 * n for n in range(1000)} == set(range(0, 2000, 2)), "نعم، مثلا الربط n ↦ 2n")
+check("t3-evens", len({2 * n for n in range(1000)}) == 1000 and {2 * n for n in range(1000)} == set(range(0, 2000, 2)), "نعم، مثلا نربط كل عدد بضعفه")
 oddcounts = set()
 for _ in range(2000):
     n = rng.randint(2, 12); deg = [0] * n
