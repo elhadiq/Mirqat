@@ -546,5 +546,24 @@ cands = range(0, 101)
 def mbeats(a, b): return sum(abs(v - a) < abs(v - b) for v in ideal) > len(ideal) / 2
 check("p5-median", [c for c in cands if all(mbeats(c, o) for o in cands if o != c)], "30، وهو الوسيط")
 
+# --- الدفعة 5 (1.0.0): إسلاميات، والسيرة والسنة (الأسئلة القابلة للحساب) ---
+rak = {"الصبح": 2, "الظهر": 4, "العصر": 4, "المغرب": 3, "العشاء": 4}
+check("i2-rakaat", sum(rak.values()), "17")
+check("i2-zakat", 10000 / 40, "250 درهما")
+check("i4-zakat40", 40000 / 40, "1000 درهم")
+check("i4-ahzab", 60 // 2, "30 يوما")
+check("i4-sujud", 2 * sum(rak.values()), "34")
+check("i5-jumua", sum(rak.values()) - rak["الظهر"] + 2, "15")
+check("i3-qasr", [k for k, v in rak.items() if v != 4 and k != "الصبح"], "المغرب")
+months = ["محرم","صفر","ربيع الأول","ربيع الآخر","جمادى الأولى","جمادى الآخرة","رجب","شعبان","رمضان","شوال","ذو القعدة","ذو الحجة"]
+check("i2-ramadan", months.index("رمضان") + 1 == 9, "التاسع")
+haram = {"ذو القعدة", "ذو الحجة", "محرم", "رجب"}
+check("i5-sacred", [m for m in ("رمضان", "محرم", "رجب", "ذو القعدة") if m not in haram], "رمضان")
+check("s3-age", 40 + 13 + 10, "63 سنة")
+check("s4-hijra-age", 40 + 13, "53 سنة")
+check("s5-medina", 11 - 1, "حوالي 10 سنوات")
+yr = {"بدر": 2, "أحد": 3, "الحديبية": 6, "فتح مكة": 8}
+check("s5-order", [k for k, _ in sorted(yr.items(), key=lambda t: t[1]) if k != "الحديبية"][:2] == ["بدر", "أحد"] and 3 < 6, "بدر، ثم أحد، ثم الخندق، ثم فتح مكة", "khandaq after uhud, before hudaybiya")
+
 print(f"\n{ok} OK, {fail} FAIL, {len(bank)} questions in bank")
 sys.exit(1 if fail else 0)

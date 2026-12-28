@@ -91,8 +91,8 @@ const POINTS = [100,200,300,500,800,1300,2100,3400,5500,8900,14400,23300,37700,6
   const toHome = () => { w.Mirqat.back(); w.Mirqat.back(); if (!$("panel").classList.contains("hidden")) $("pHome").click(); };
   const select = list => { chip("").click(); list.forEach(n => chip(n).click()); };
   toHome();
-  ok(JSON.stringify([...d.querySelectorAll("#sets .chipbtn")].map(b => b.dataset.set)) === JSON.stringify(["", "رياضيات", "منطق", "احتمالات", "علوم", "اللغة العربية", "جغرافيا", "تاريخ", "فن", "سياسة"]), "category chips");
-  for (const combo of [["رياضيات"], ["منطق"], ["احتمالات"], ["منطق", "احتمالات"], ["علوم", "رياضيات"], ["رياضيات", "منطق", "احتمالات", "علوم"], ["اللغة العربية"], ["اللغة العربية", "منطق"], ["علوم"], ["جغرافيا"], ["جغرافيا", "اللغة العربية"], ["تاريخ"], ["فن"], ["سياسة"]]) {
+  ok(JSON.stringify([...d.querySelectorAll("#sets .chipbtn")].map(b => b.dataset.set)) === JSON.stringify(["", "رياضيات", "منطق", "احتمالات", "علوم", "اللغة العربية", "جغرافيا", "تاريخ", "فن", "سياسة", "إسلاميات", "السيرة والسنة"]), "category chips");
+  for (const combo of [["رياضيات"], ["منطق"], ["احتمالات"], ["منطق", "احتمالات"], ["علوم", "رياضيات"], ["رياضيات", "منطق", "احتمالات", "علوم"], ["اللغة العربية"], ["اللغة العربية", "منطق"], ["علوم"], ["جغرافيا"], ["جغرافيا", "اللغة العربية"], ["تاريخ"], ["فن"], ["سياسة"], ["إسلاميات"], ["السيرة والسنة"], ["إسلاميات", "السيرة والسنة"]]) {
     for (let g = 0; g < 3; g++) {
       toHome(); select(combo);
       ok(combo.every(n => chip(n).classList.contains("on")) && !chip("").classList.contains("on"), "chips on: " + combo);
@@ -107,10 +107,10 @@ const POINTS = [100,200,300,500,800,1300,2100,3400,5500,8900,14400,23300,37700,6
     }
   }
   // كل مجال يكفي وحده لجولة كاملة الآن (15 سؤالا على الأقل)
-  for (const n of ["رياضيات", "منطق", "احتمالات", "علوم", "اللغة العربية", "جغرافيا", "تاريخ", "فن", "سياسة"]) {
+  for (const n of ["رياضيات", "منطق", "احتمالات", "علوم", "اللغة العربية", "جغرافيا", "تاريخ", "فن", "سياسة", "إسلاميات", "السيرة والسنة"]) {
     toHome(); select([n]); ok(!$("btnStart").disabled && !$("setNote").classList.contains("warn"), "category playable alone: " + n);
   }
-  chip("سياسة").click(); ok(!chip("سياسة").classList.contains("on") && chip("").classList.contains("on"), "untick returns to all");
+  chip("السيرة والسنة").click(); ok(!chip("السيرة والسنة").classList.contains("on") && chip("").classList.contains("on"), "untick returns to all");
   ok(!$("btnStart").disabled, "all enabled");
   select(["منطق", "احتمالات"]); ok(w.localStorage.getItem("mirqat.cats") === JSON.stringify(["منطق", "احتمالات"]), "choice saved");
   chip("").click(); ok(w.localStorage.getItem("mirqat.cats") === "[]", "الكل clears");
