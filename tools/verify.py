@@ -476,5 +476,40 @@ check("s5-carbon14", math.log2(8) * 5730, "حوالي 17190 سنة")
 check("s5-gas", (327 + 273) / (27 + 273), "يتضاعف")
 v = 72 / 3.6; check("s5-braking", v ** 2 / (2 * 5), "40 م")
 
+# --- الدفعة 3 (0.8.0): تاريخ وفن (الأسئلة القابلة للحساب) ---
+check("h1-century", (1492 - 1) // 100 + 1, "القرن الخامس عشر")
+check("h1-sixties", [y for y in range(1900, 2000) if y // 10 == 196][::9], "من 1960 إلى 1969")
+check("h2-andalus", 1492 - 711, "781 سنة")
+check("h2-ww1", 1939 - 1918, "21 سنة")
+yrs = list(range(-50, 0)) + list(range(1, 21))  # لا سنة صفر
+check("h3-bc", len(yrs), "70 سنة")
+check("h4-century21", (2100 - 100 + 1), "1 يناير 2001")
+# التقويم اليولياني والغريغوري: رقم اليوم اليولياني
+def jdn_julian(y, m, d):
+    a = (14 - m) // 12; y2 = y + 4800 - a; m2 = m + 12 * a - 3
+    return d + (153 * m2 + 2) // 5 + 365 * y2 + y2 // 4 - 32083
+def jdn_greg(y, m, d):
+    a = (14 - m) // 12; y2 = y + 4800 - a; m2 = m + 12 * a - 3
+    return d + (153 * m2 + 2) // 5 + 365 * y2 + y2 // 4 - y2 // 100 + y2 // 400 - 32045
+wd = lambda j: ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"][j % 7]
+check("h4-gregorian", (wd(jdn_julian(1582, 10, 4)), wd(jdn_greg(1582, 10, 15)), jdn_greg(1582, 10, 15) - jdn_julian(1582, 10, 4)), "الجمعة 15 أكتوبر 1582")
+check("h4-hijri1400", round(622.54 + 1399 * 354.367 / 365.2425, 2), "1979", "Hijra epoch July 622")
+check("h5-y2000", (datetime.date(2001, 1, 1).strftime("%A"), datetime.date(2000, 1, 1).strftime("%A")), "السبت")
+check("h5-ramadan", round(365.2425 / (365.2425 - 354.367), 1), "حوالي 33 سنة")
+check("h5-1447", datetime.date(2025, 6, 26) + datetime.timedelta(days=354), "في منتصف يونيو 2026")
+check("a1-scale", len("دو ري مي فا صول لا سي".split()), "7")
+check("a2-measure", 4 // 1, "4")
+check("a3-octave", 440 * 2, "880 هرتز")
+check("a3-fifth", 440 * 3 / 2, "660 هرتز")
+check("a3-star8", 360 / 8, "45°")
+check("a3-dotted", 2 + 2 / 2, "3 أزمنة")
+check("a4-semitone", round(2 ** (1 / 12), 4), "الجذر الثاني عشر للعدد 2، أي حوالي 1,0595")
+check("a4-golden", round((1 + 5 ** 0.5) / 2, 3), "1,618")
+angles = {n: 180 * (n - 2) / n for n in (3, 4, 5, 6)}
+check("a4-tiling", [n for n, a in angles.items() if (360 / a) % 1], "الخماسي المنتظم")
+check("a5-just-third", 264 / 4 * 5, "330 هرتز")
+check("a5-distance", 10 * 5 / 20, "2,5 سم")
+check("a5-fifth-et", round(2 ** (7 / 12), 4), "حوالي 1,498، أي أقل قليلا من 1,5")
+
 print(f"\n{ok} OK, {fail} FAIL, {len(bank)} questions in bank")
 sys.exit(1 if fail else 0)
