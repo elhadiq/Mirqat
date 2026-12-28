@@ -565,5 +565,64 @@ check("s5-medina", 11 - 1, "حوالي 10 سنوات")
 yr = {"بدر": 2, "أحد": 3, "الحديبية": 6, "فتح مكة": 8}
 check("s5-order", [k for k, _ in sorted(yr.items(), key=lambda t: t[1]) if k != "الحديبية"][:2] == ["بدر", "أحد"] and 3 < 6, "بدر، ثم أحد، ثم الخندق، ثم فتح مكة", "khandaq after uhud, before hudaybiya")
 
+# --- الدفعة 6 (1.1.0): رياضيات متقطعة — حساب شامل مستقل ---
+C = math.comb
+check("d1-handshakes", len(list(itertools.combinations(range(6), 2))), "15")
+check("d1-outfits", len(list(itertools.product(range(3), range(4)))), "12")
+check("d1-lock", len(list(itertools.product(range(10), repeat=3))), "1000")
+def connected(n, edges):
+    seen, st = {0}, [0]
+    while st:
+        u = st.pop()
+        for a, b in edges:
+            for x, y in ((a, b), (b, a)):
+                if x == u and y not in seen: seen.add(y); st.append(y)
+    return len(seen) == n
+allE5 = list(itertools.combinations(range(5), 2))
+mins = min(k for k in range(1, 11) if any(connected(5, e) for e in itertools.combinations(allE5, k)))
+check("d1-villages", (mins, 10 - 1), "9", "brute force on 5 villages gives 4 = 5-1")
+check("d1-clubs", 18 + 15 - 30, "3")
+check("d2-word", len(set(itertools.permutations("كتاب"))), "24")
+check("d2-committee", len(list(itertools.combinations(range(7), 3))), "35")
+check("d2-podium", len(list(itertools.permutations(range(8), 3))), "336")
+check("d2-tiles", (math.gcd(120, 84), 84 % 24), "12 سم")
+l = math.lcm(12, 18); check("d2-buses", f"8:{l:02d}", "الساعة 8:36")
+def euler_trail(edges):
+    for perm in itertools.permutations(range(len(edges))):
+        for orient in itertools.product((0, 1), repeat=len(edges)):
+            path = [edges[i] if o == 0 else edges[i][::-1] for i, o in zip(perm, orient)]
+            if all(path[k][1] == path[k + 1][0] for k in range(len(path) - 1)): return True
+    return False
+konig = [(0, 1), (0, 1), (0, 2), (0, 2), (0, 3), (1, 3), (2, 3)]
+check("d3-euler", euler_trail(konig), "لا، لأن ذلك يتطلب ملتقيين فرديين على الأكثر", "Konigsberg: 4 odd vertices, no trail")
+check("d3-candies", sum(1 for a in range(11) for b in range(11 - a)), "66")
+check("d3-octagon", sum(1 for i, j in itertools.combinations(range(8), 2) if (j - i) % 8 not in (1, 7)), "20")
+check("d3-lastdigit", pow(7, 2026, 10), "9")
+check("d3-grid", len(set(itertools.permutations("EEEENNN"))), "35")
+check("d4-sieve", sum(1 for k in range(1, 101) if k % 2 == 0 or k % 3 == 0 or k % 5 == 0), "74")
+def chrom(n):
+    for c in range(1, n + 1):
+        if any(all(col[i] != col[(i + 1) % n] for i in range(n)) for col in itertools.product(range(c), repeat=n)): return c
+check("d4-cycle5", chrom(5), "3")
+check("d4-onto", sum(1 for f in itertools.product(range(3), repeat=4) if len(set(f)) == 3), "36")
+@lru_cache(None)
+def stairs(n): return 1 if n <= 1 else stairs(n - 1) + stairs(n - 2)
+check("d4-stairs", stairs(10), "89")
+f100 = str(math.factorial(100)); check("d4-zeros", len(f100) - len(f100.rstrip("0")), "24")
+def dyck(n):
+    return sum(1 for s in set(itertools.permutations([1] * n + [-1] * n)) if all(x >= 0 for x in itertools.accumulate(s)))
+check("d5-mountains", dyck(4), "14")
+E4 = list(itertools.combinations(range(4), 2))
+check("d5-trees", sum(connected(4, e) for e in itertools.combinations(E4, 3)), "16")
+E = (12 * 5 + 20 * 6) // 2; V = (12 * 5 + 20 * 6) // 3
+check("d5-football", (E, V - E + 32), "90", "Euler check V-E+F")
+def guarantee():
+    for k in range(1, 21):
+        if all(any(a + b == 21 for a, b in itertools.combinations(s, 2)) for s in itertools.combinations(range(1, 21), k)): return k
+check("d5-sum21", guarantee(), "11")
+board = [(r, c) for r in range(8) for c in range(8) if (r, c) not in ((0, 0), (7, 7))]
+col = [sum((r + c) % 2 == k for r, c in board) for k in (0, 1)]
+check("d5-domino", col, "لا، لأن المربعين المحذوفين من اللون نفسه", "colour counts 30/32")
+
 print(f"\n{ok} OK, {fail} FAIL, {len(bank)} questions in bank")
 sys.exit(1 if fail else 0)
