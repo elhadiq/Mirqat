@@ -91,8 +91,8 @@ const POINTS = [100,200,300,500,800,1300,2100,3400,5500,8900,14400,23300,37700,6
   const toHome = () => { w.Mirqat.back(); w.Mirqat.back(); if (!$("panel").classList.contains("hidden")) $("pHome").click(); };
   const select = list => { chip("").click(); list.forEach(n => chip(n).click()); };
   toHome();
-  ok(JSON.stringify([...d.querySelectorAll("#sets .chipbtn")].map(b => b.dataset.set)) === JSON.stringify(["", "رياضيات", "منطق", "احتمالات", "علوم"]), "category chips");
-  for (const combo of [["رياضيات"], ["منطق"], ["احتمالات"], ["منطق", "احتمالات"], ["علوم", "رياضيات"], ["رياضيات", "منطق", "احتمالات", "علوم"]]) {
+  ok(JSON.stringify([...d.querySelectorAll("#sets .chipbtn")].map(b => b.dataset.set)) === JSON.stringify(["", "رياضيات", "منطق", "احتمالات", "علوم", "اللغة العربية"]), "category chips");
+  for (const combo of [["رياضيات"], ["منطق"], ["احتمالات"], ["منطق", "احتمالات"], ["علوم", "رياضيات"], ["رياضيات", "منطق", "احتمالات", "علوم"], ["اللغة العربية"], ["اللغة العربية", "منطق"]]) {
     for (let g = 0; g < 6; g++) {
       toHome(); select(combo);
       ok(combo.every(n => chip(n).classList.contains("on")) && !chip("").classList.contains("on"), "chips on: " + combo);
