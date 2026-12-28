@@ -212,7 +212,7 @@ must = []
 for card in ["A", "K", "4", "7"]:
     backs = nums if card.isalpha() else letters
     if any((c := (card, b) if card.isalpha() else (b, card))[0] in vow and int(c[1]) % 2 == 1 for b in backs): must.append(card)
-check("t4-wason", must, "A و 7")
+check("t4-wason", must, "A و7")
 # المناطقة: نعدد كل الرغبات ونحاكي الأجوبة
 consistent = []
 for w in itertools.product([0, 1], repeat=3):
@@ -394,7 +394,7 @@ check("l4-hats", sorted({w[0] for w in w2}), "قبعتي بيضاء")
 assert {w[0] for w in w2} == {"W"}
 sol = [(a, b, c) for a, b, c in itertools.product([1, 0], repeat=3)
        if a == (not b) and b == (not c) and c == ((not a) and (not b))]
-check("l5-three", sol, "ب صادق، و أ و ج كاذبان")
+check("l5-three", sol, "بشير صادق، وأحمد وجمال كاذبان")
 assert sol == [(0, 1, 0)]
 @lru_cache(None)
 def drops(e, n):

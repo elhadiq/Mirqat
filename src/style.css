@@ -11,6 +11,7 @@ body{font-family:"Noto Naskh","Noto Naskh Arabic","Amiri",Tahoma,"Segoe UI",sans
   -webkit-user-select:none;user-select:none;touch-action:manipulation}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .hidden{display:none!important}
+.nw{white-space:nowrap}
 .m{unicode-bidi:isolate;direction:ltr;font-family:"Noto Naskh",Cambria,"Times New Roman",serif;white-space:nowrap}
 
 #app{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}

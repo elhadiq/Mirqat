@@ -50,7 +50,9 @@ function fmt(s) {
     out += esc(post);
     last = m.index + m[0].length;
   }
-  return out + esc(s.slice(last));
+  out += esc(s.slice(last));
+  // نلصق العدد بالكلمة التي قبله (لا يُكسر السطر بينهما)، حتى لا يبدأ سطر بعدد تليه نقطة فيُقرأ «9.» كأنه «.9»
+  return out.replace(/([\u0621-\u065F\u0670-\u06D3\u00BB]+) (<span class="m">[^<]*<\/span>|[0-9][0-9,]*)/g, '<span class="nw">$1 $2</span>');
 }
 
 // ---------- الصوت (src/sound.js) ----------
