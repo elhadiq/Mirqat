@@ -511,5 +511,40 @@ check("a5-just-third", 264 / 4 * 5, "330 هرتز")
 check("a5-distance", 10 * 5 / 20, "2,5 سم")
 check("a5-fifth-et", round(2 ** (7 / 12), 4), "حوالي 1,498، أي أقل قليلا من 1,5")
 
+# --- الدفعة 4 (0.9.0): سياسة (الأسئلة القابلة للحساب) ---
+check("p1-majority", 100 // 2 + 1, "51")
+check("p2-twothirds", -(-120 * 2 // 3), "80")
+check("p2-turnout", F(270, 600 - 60), "50%")
+def dhondt(votes, seats):
+    q = sorted(((v / d, i) for i, v in enumerate(votes) for d in range(1, seats + 1)), reverse=True)[:seats]
+    return tuple(sum(1 for _, i in q if i == k) for k in range(len(votes)))
+def hare(votes, seats):
+    quota = sum(votes) / seats; base = [int(v // quota) for v in votes]
+    rem = sorted(range(len(votes)), key=lambda i: -(votes[i] - base[i] * quota))
+    for i in rem[:seats - sum(base)]: base[i] += 1
+    return tuple(base)
+check("p3-dhondt", dhondt([100000, 80000, 30000], 5), "3 و2 و0")
+check("p3-hare", hare([100000, 80000, 30000], 5), "2 و2 و1")
+check("p5-merge", dhondt([100000, 110000], 5)[1], "3")
+G, L, S = "garden", "library", "stadium"
+prefs = [[G, L, S], [L, S, G], [S, G, L]]
+beats = lambda x, y: sum(p.index(x) < p.index(y) for p in prefs) > len(prefs) / 2
+check("p3-condorcet", (beats(G, L), beats(L, S), beats(S, G)), "الحديقة تغلب المكتبة، والمكتبة تغلب الملعب، والملعب يغلب الحديقة: لا مشروع يغلب الآخرَين")
+w1 = G if beats(G, L) else L; w2 = w1 if beats(w1, S) else S
+check("p5-agenda", w2, "الملعب")
+bp = [[G, L, S], [G, L, S], [L, S, G]]
+borda = {x: sum(2 - p.index(x) for p in bp) for x in (G, L, S)}
+check("p4-borda", borda, "تعادل بين الحديقة والمكتبة، بـ 4 نقاط لكل منهما")
+check("p4-unsc-vote", (14 >= 9) and False, "لا يُعتمد", "one permanent member voted no")
+check("p4-districts", max(k for k in range(6) if 6 * k <= 20), "3")
+seats = {"A": 4, "B": 3, "C": 2}
+wins = [set(c) for r in range(1, 4) for c in itertools.combinations(seats, r) if sum(seats[x] for x in c) >= 5]
+minimal = [w for w in wins if not any(o < w for o in wins)]
+check("p5-power", [sorted(m) for m in minimal], "للثلاثة القوة نفسها", "minimal winning coalitions symmetric")
+ideal = [10, 20, 30, 70, 100]
+cands = range(0, 101)
+def mbeats(a, b): return sum(abs(v - a) < abs(v - b) for v in ideal) > len(ideal) / 2
+check("p5-median", [c for c in cands if all(mbeats(c, o) for o in cands if o != c)], "30، وهو الوسيط")
+
 print(f"\n{ok} OK, {fail} FAIL, {len(bank)} questions in bank")
 sys.exit(1 if fail else 0)
