@@ -6,7 +6,7 @@
 (function () {
   var NAMES = ["start", "bed", "lock", "correct", "wrong", "step", "safe", "win", "lifeline", "quit", "tick"];
   var files = {};                       // الأصوات التي لها ملف
-  var ac = null, master = null, noiseBuf = null;
+  var ac = null, master = null, comp = null, noiseBuf = null, live = [];
   var enabled = function () { return true; }, bedEnabled = function () { return true; };
   var bed = null, bedLevel = 0, bedWanted = false;
 
@@ -15,7 +15,7 @@
     var C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
     try {
       ac = new C();
-      var comp = ac.createDynamicsCompressor();
+      comp = ac.createDynamicsCompressor();
       master = ac.createGain(); master.gain.value = 0.7;
       master.connect(comp); comp.connect(ac.destination);
       var n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
@@ -171,7 +171,7 @@
   function play(name, level) {
     if (!enabled()) return;
     if (files[name]) {
-      try { var a = files[name].cloneNode(); a.volume = 0.8; var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+      try { var a = files[name].cloneNode(); a.volume = 0.8; live.push(a); a.onended = function () { live = live.filter(function (x) { return x !== a; }); }; var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
       return;
     }
     if (!ctx() || !SYN[name]) return;
@@ -190,6 +190,15 @@
     if (!keepWanted) bedWanted = false;
     if (bed) { try { bed.stop(); } catch (e) {} bed = null; }
   }
+  // كتم فوري: نوقف موسيقى الترقب، ونقطع كل صوت يُعزف الآن (ملفات أو أصوات مولدة)
+  function silenceNow() {
+    stopBed(true);
+    live.forEach(function (a) { try { a.pause(); } catch (e) {} }); live = [];
+    if (ac && master && comp) {
+      try { master.disconnect(); } catch (e) {}
+      master = ac.createGain(); master.gain.value = 0.7; master.connect(comp);
+    }
+  }
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) { stopBed(true); if (ac && ac.suspend) ac.suspend(); }
     else { if (ac && ac.resume) ac.resume(); if (bedWanted) startBed(bedLevel); }
@@ -204,6 +213,7 @@
     names: NAMES, play: play, startBed: startBed, stopBed: function () { stopBed(false); },
     refresh: function () { if (bedWanted) startBed(bedLevel); else stopBed(false); },
     config: function (snd, bd) { enabled = snd; bedEnabled = bd; },
+    silence: silenceNow,
     hasFile: function (n) { return !!files[n]; }
   };
 })();

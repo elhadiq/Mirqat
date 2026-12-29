@@ -174,6 +174,15 @@ h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
 /* الرجوع إلى نص السؤال والأجوبة بعد النتيجة */
 .peekback{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:6;box-shadow:0 4px 18px rgba(0,0,0,.55)}
 #game.peeking #answers{padding-bottom:72px}
+
+/* زر كتم الصوت */
+.mutebtn b{font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif;font-weight:400}
+.mutebtn.muted{opacity:.75;border-color:var(--danger,#e05252)}
+.homemute{display:inline-flex;align-items:center;gap:.4em;margin:.6em auto 0;padding:.35em .9em;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2));background:transparent;color:inherit;font:inherit;cursor:pointer}
+.homemute b{font-size:1.1em}
+.bar .mutebtn small{display:none}
+/* شريط اللعب: نخفي أسماء الأزرار قبل أن يضيق المكان، فلا تتداخل (تبقى الأيقونات وعناوينها) */
+@media (max-width:900px){.bar .life small{display:none}}
 </style>
 </head>
 <body>
@@ -195,6 +204,7 @@ h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
         <button id="btnApk" class="btn hidden">تحميل التطبيق</button>
       </div>
       <p id="best" class="best"></p>
+      <button class="mutebtn homemute" id="btnHomeMute" aria-pressed="false" title="كتم الصوت"><b>🔊</b><small>كتم الصوت</small></button>
     </div>
   </section>
 
@@ -209,6 +219,7 @@ h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
           <button class="life" id="lfSwap" title="تبديل السؤال"><b>⇄</b><small>تبديل</small></button>
         </div>
         <button class="life calcbtn" id="btnCalc" title="حاسبة علمية"><b>√x</b><small>حاسبة</small></button>
+        <button class="life mutebtn" id="btnMute" aria-pressed="false" title="كتم الصوت"><b>🔊</b><small>كتم الصوت</small></button>
         <div id="timer" class="timer hidden"><span id="timerTxt"></span></div>
         <button id="btnQuit" class="btn small ghost">انسحب</button>
       </header>
@@ -260,7 +271,7 @@ h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
 (function () {
   var NAMES = ["start", "bed", "lock", "correct", "wrong", "step", "safe", "win", "lifeline", "quit", "tick"];
   var files = {};                       // الأصوات التي لها ملف
-  var ac = null, master = null, noiseBuf = null;
+  var ac = null, master = null, comp = null, noiseBuf = null, live = [];
   var enabled = function () { return true; }, bedEnabled = function () { return true; };
   var bed = null, bedLevel = 0, bedWanted = false;
 
@@ -269,7 +280,7 @@ h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
     var C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
     try {
       ac = new C();
-      var comp = ac.createDynamicsCompressor();
+      comp = ac.createDynamicsCompressor();
       master = ac.createGain(); master.gain.value = 0.7;
       master.connect(comp); comp.connect(ac.destination);
       var n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
@@ -425,7 +436,7 @@ h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
   function play(name, level) {
     if (!enabled()) return;
     if (files[name]) {
-      try { var a = files[name].cloneNode(); a.volume = 0.8; var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+      try { var a = files[name].cloneNode(); a.volume = 0.8; live.push(a); a.onended = function () { live = live.filter(function (x) { return x !== a; }); }; var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
       return;
     }
     if (!ctx() || !SYN[name]) return;
@@ -444,6 +455,15 @@ h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
     if (!keepWanted) bedWanted = false;
     if (bed) { try { bed.stop(); } catch (e) {} bed = null; }
   }
+  // كتم فوري: نوقف موسيقى الترقب، ونقطع كل صوت يُعزف الآن (ملفات أو أصوات مولدة)
+  function silenceNow() {
+    stopBed(true);
+    live.forEach(function (a) { try { a.pause(); } catch (e) {} }); live = [];
+    if (ac && master && comp) {
+      try { master.disconnect(); } catch (e) {}
+      master = ac.createGain(); master.gain.value = 0.7; master.connect(comp);
+    }
+  }
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) { stopBed(true); if (ac && ac.suspend) ac.suspend(); }
     else { if (ac && ac.resume) ac.resume(); if (bedWanted) startBed(bedLevel); }
@@ -458,6 +478,7 @@ h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
     names: NAMES, play: play, startBed: startBed, stopBed: function () { stopBed(false); },
     refresh: function () { if (bedWanted) startBed(bedLevel); else stopBed(false); },
     config: function (snd, bd) { enabled = snd; bedEnabled = bd; },
+    silence: silenceNow,
     hasFile: function (n) { return !!files[n]; }
   };
 })();
@@ -724,6 +745,35 @@ function fmt(s) {
 // ---------- الصوت (src/sound.js) ----------
 var Sfx = window.Sfx || { play: function () {}, startBed: function () {}, stopBed: function () {}, refresh: function () {}, config: function () {} };
 Sfx.config(function () { return !!settings.sound; }, function () { return settings.bed !== false; });
+// كتم الصوت بلمسة واحدة: يطفئ المؤثرات وموسيقى الترقب معا، ويرجعهما كما كانا عند إلغاء الكتم.
+// حالته مشتقة من مفتاحي الإعدادات، فيبقى الزر والإعدادات متوافقين دائما.
+function isMuted() { return !settings.sound && settings.bed === false; }
+function syncMuteButtons() {
+  var m = isMuted();
+  Array.prototype.forEach.call(document.querySelectorAll(".mutebtn"), function (b) {
+    b.classList.toggle("muted", m);
+    b.setAttribute("aria-pressed", m ? "true" : "false");
+    b.setAttribute("aria-label", m ? "تشغيل الصوت" : "كتم الصوت");
+    b.title = m ? "تشغيل الصوت" : "كتم الصوت";
+    b.querySelector("b").textContent = m ? "🔇" : "🔊";
+    var sm = b.querySelector("small"); if (sm) sm.textContent = m ? "الصوت مكتوم" : "كتم الصوت";
+  });
+}
+function toggleMute() {
+  if (isMuted()) {
+    var p = settings.beforeMute || { sound: true, bed: true };
+    if (!p.sound && p.bed === false) p = { sound: true, bed: true };
+    settings.sound = !!p.sound; settings.bed = p.bed !== false;
+  } else {
+    settings.beforeMute = { sound: !!settings.sound, bed: settings.bed !== false };
+    settings.sound = false; settings.bed = false;
+    Sfx.silence();
+  }
+  store.set("settings", settings); syncMuteButtons(); Sfx.refresh();
+  Array.prototype.forEach.call(document.querySelectorAll("#modal .switch"), function (sw) {
+    var k = sw.getAttribute("data-k"); sw.classList.toggle("on", k === "bed" ? settings.bed !== false : !!settings[k]);
+  });
+}
 var PAUSE = 1400; // لحظة الترقب بين اختيار الجواب وكشفه (حين تكون الأصوات مفعلة)
 
 // ---------- الشاشات ----------
@@ -989,7 +1039,7 @@ function rulesHtml() {
     "<li>يمكنك <b>الانسحاب</b> في أي سؤال والاحتفاظ بما ربحته.</li>" +
     "<li>لك ثلاث وسائل مساعدة، كل واحدة مرة في الجولة: <b>½</b> حذف خيارين خاطئين، <b>؟</b> تلميح، <b>⇄</b> تبديل السؤال بآخر من المستوى نفسه. كل وسيلة تطلب التأكيد قبل استعمالها.</li>" +
     "<li>بعد كل جواب يظهر الشرح. وعند الخطأ يظهر <b>الحل المفصل</b> خطوة بخطوة. وزر <b>عرض السؤال</b> يعيدك إلى نص السؤال والأجوبة ملونة، ثم ترجع إلى النتيجة بزر «العودة إلى النتيجة» أو بزر الرجوع في الهاتف.</li>" +
-    "<li>المؤثرات الصوتية مولدة داخل اللعبة: موسيقى ترقب أثناء التفكير، ولحظة توتر قصيرة بعد اختيار الجواب قبل كشفه. يمكن إيقافها من الإعدادات.</li>" +
+    "<li>المؤثرات الصوتية مولدة داخل اللعبة: موسيقى ترقب أثناء التفكير، ولحظة توتر قصيرة بعد اختيار الجواب قبل كشفه. يمكن كتمها كلها بلمسة على زر 🔊، أو إيقاف كل نوع منها من الإعدادات.</li>" +
     "<li>زر <b>√x حاسبة</b> يفتح حاسبة علمية متى شئت، دون أن يُحسب من وسائل المساعدة: الدوال المثلثية، ln و log، الجذر، القوى، العاملي !، والتوفيقات nCr. وتعرض النتيجة على شكل كسر حين يكون بسيطا (مثلا 0,375 = 3/8).</li>" +
     "<li>المؤقت اختياري من الإعدادات، ويستمر أثناء استعمال الحاسبة.</li></ul>";
 }
@@ -1049,7 +1099,7 @@ $("modal").addEventListener("click", function (e) {
   if (sw) {
     var k = sw.getAttribute("data-k"); settings[k] = k === "bed" ? settings.bed === false : !settings[k];
     store.set("settings", settings); sw.classList.toggle("on", settings[k]);
-    if (k === "sound" || k === "bed") Sfx.refresh();
+    if (k === "sound" || k === "bed") { if (!settings[k] && k === "sound") Sfx.silence(); Sfx.refresh(); syncMuteButtons(); }
   }
 });
 $("answers").addEventListener("click", function (e) {
@@ -1064,6 +1114,8 @@ tap($("lf50"), function () { askLife("fifty", "ستحذف وسيلة <b>½</b> �
 tap($("lfHint"), function () { askLife("hint", "ستُظهر وسيلة <b>؟</b> تلميحا لهذا السؤال.", useHint); });
 tap($("lfSwap"), function () { askLife("swap", "ستبدّل وسيلة <b>⇄</b> هذا السؤال بسؤال آخر من المستوى نفسه.", useSwap); });
 tap($("btnQuit"), quit);
+Array.prototype.forEach.call(document.querySelectorAll(".mutebtn"), function (b) { tap(b, toggleMute); });
+syncMuteButtons();
 tap($("pNext"), next);
 tap($("pPeek"), function () { peek(true); });
 tap($("peekBack"), function () { peek(false); });

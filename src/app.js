@@ -58,6 +58,35 @@ function fmt(s) {
 // ---------- الصوت (src/sound.js) ----------
 var Sfx = window.Sfx || { play: function () {}, startBed: function () {}, stopBed: function () {}, refresh: function () {}, config: function () {} };
 Sfx.config(function () { return !!settings.sound; }, function () { return settings.bed !== false; });
+// كتم الصوت بلمسة واحدة: يطفئ المؤثرات وموسيقى الترقب معا، ويرجعهما كما كانا عند إلغاء الكتم.
+// حالته مشتقة من مفتاحي الإعدادات، فيبقى الزر والإعدادات متوافقين دائما.
+function isMuted() { return !settings.sound && settings.bed === false; }
+function syncMuteButtons() {
+  var m = isMuted();
+  Array.prototype.forEach.call(document.querySelectorAll(".mutebtn"), function (b) {
+    b.classList.toggle("muted", m);
+    b.setAttribute("aria-pressed", m ? "true" : "false");
+    b.setAttribute("aria-label", m ? "تشغيل الصوت" : "كتم الصوت");
+    b.title = m ? "تشغيل الصوت" : "كتم الصوت";
+    b.querySelector("b").textContent = m ? "🔇" : "🔊";
+    var sm = b.querySelector("small"); if (sm) sm.textContent = m ? "الصوت مكتوم" : "كتم الصوت";
+  });
+}
+function toggleMute() {
+  if (isMuted()) {
+    var p = settings.beforeMute || { sound: true, bed: true };
+    if (!p.sound && p.bed === false) p = { sound: true, bed: true };
+    settings.sound = !!p.sound; settings.bed = p.bed !== false;
+  } else {
+    settings.beforeMute = { sound: !!settings.sound, bed: settings.bed !== false };
+    settings.sound = false; settings.bed = false;
+    Sfx.silence();
+  }
+  store.set("settings", settings); syncMuteButtons(); Sfx.refresh();
+  Array.prototype.forEach.call(document.querySelectorAll("#modal .switch"), function (sw) {
+    var k = sw.getAttribute("data-k"); sw.classList.toggle("on", k === "bed" ? settings.bed !== false : !!settings[k]);
+  });
+}
 var PAUSE = 1400; // لحظة الترقب بين اختيار الجواب وكشفه (حين تكون الأصوات مفعلة)
 
 // ---------- الشاشات ----------
@@ -323,7 +352,7 @@ function rulesHtml() {
     "<li>يمكنك <b>الانسحاب</b> في أي سؤال والاحتفاظ بما ربحته.</li>" +
     "<li>لك ثلاث وسائل مساعدة، كل واحدة مرة في الجولة: <b>½</b> حذف خيارين خاطئين، <b>؟</b> تلميح، <b>⇄</b> تبديل السؤال بآخر من المستوى نفسه. كل وسيلة تطلب التأكيد قبل استعمالها.</li>" +
     "<li>بعد كل جواب يظهر الشرح. وعند الخطأ يظهر <b>الحل المفصل</b> خطوة بخطوة. وزر <b>عرض السؤال</b> يعيدك إلى نص السؤال والأجوبة ملونة، ثم ترجع إلى النتيجة بزر «العودة إلى النتيجة» أو بزر الرجوع في الهاتف.</li>" +
-    "<li>المؤثرات الصوتية مولدة داخل اللعبة: موسيقى ترقب أثناء التفكير، ولحظة توتر قصيرة بعد اختيار الجواب قبل كشفه. يمكن إيقافها من الإعدادات.</li>" +
+    "<li>المؤثرات الصوتية مولدة داخل اللعبة: موسيقى ترقب أثناء التفكير، ولحظة توتر قصيرة بعد اختيار الجواب قبل كشفه. يمكن كتمها كلها بلمسة على زر 🔊، أو إيقاف كل نوع منها من الإعدادات.</li>" +
     "<li>زر <b>√x حاسبة</b> يفتح حاسبة علمية متى شئت، دون أن يُحسب من وسائل المساعدة: الدوال المثلثية، ln و log، الجذر، القوى، العاملي !، والتوفيقات nCr. وتعرض النتيجة على شكل كسر حين يكون بسيطا (مثلا 0,375 = 3/8).</li>" +
     "<li>المؤقت اختياري من الإعدادات، ويستمر أثناء استعمال الحاسبة.</li></ul>";
 }
@@ -383,7 +412,7 @@ $("modal").addEventListener("click", function (e) {
   if (sw) {
     var k = sw.getAttribute("data-k"); settings[k] = k === "bed" ? settings.bed === false : !settings[k];
     store.set("settings", settings); sw.classList.toggle("on", settings[k]);
-    if (k === "sound" || k === "bed") Sfx.refresh();
+    if (k === "sound" || k === "bed") { if (!settings[k] && k === "sound") Sfx.silence(); Sfx.refresh(); syncMuteButtons(); }
   }
 });
 $("answers").addEventListener("click", function (e) {
@@ -398,6 +427,8 @@ tap($("lf50"), function () { askLife("fifty", "ستحذف وسيلة <b>½</b> �
 tap($("lfHint"), function () { askLife("hint", "ستُظهر وسيلة <b>؟</b> تلميحا لهذا السؤال.", useHint); });
 tap($("lfSwap"), function () { askLife("swap", "ستبدّل وسيلة <b>⇄</b> هذا السؤال بسؤال آخر من المستوى نفسه.", useSwap); });
 tap($("btnQuit"), quit);
+Array.prototype.forEach.call(document.querySelectorAll(".mutebtn"), function (b) { tap(b, toggleMute); });
+syncMuteButtons();
 tap($("pNext"), next);
 tap($("pPeek"), function () { peek(true); });
 tap($("peekBack"), function () { peek(false); });

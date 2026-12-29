@@ -173,6 +173,31 @@ const POINTS = [100,200,300,500,800,1300,2100,3400,5500,8900,14400,23300,37700,6
     d.querySelector('.switch[data-k="bed"]').click();
     ok(JSON.parse(w.localStorage.getItem("mirqat.settings")).bed === false, "bed setting saved");
   }
+  // 6ب) زر كتم الصوت: يطفئ المؤثرات والموسيقى معا، يقطع الصوت فورا، يُحفظ، ويتوافق مع الإعدادات
+  {
+    w.close(); w = boot({ timer: false, sound: true }); d = w.document;
+    const S = () => JSON.parse(w.localStorage.getItem("mirqat.settings") || "{}");
+    let silenced = 0; const orig = w.Sfx.silence; w.Sfx.silence = () => { silenced++; orig(); };
+    const hm = d.getElementById("btnHomeMute"), gm = d.getElementById("btnMute");
+    ok(hm && gm && hm.textContent.includes("🔊") && gm.getAttribute("aria-pressed") === "false", "mute buttons shown, sound on");
+    hm.click();
+    ok(S().sound === false && S().bed === false, "mute turns effects and music off, saved");
+    ok(silenced === 1, "mute cuts playing sound at once");
+    ok(gm.classList.contains("muted") && gm.textContent.includes("🔇") && hm.getAttribute("aria-pressed") === "true", "both mute buttons in sync");
+    d.getElementById("btnSettings").click();
+    ok(!d.querySelector('.switch[data-k="sound"]').classList.contains("on") && !d.querySelector('.switch[data-k="bed"]').classList.contains("on"), "settings switches show muted");
+    d.querySelector('.switch[data-k="bed"]').click();
+    ok(!hm.classList.contains("muted"), "a switch turned on unmutes the buttons");
+    d.querySelector('.switch[data-k="bed"]').click();
+    ok(hm.classList.contains("muted"), "both switches off shows muted");
+    d.getElementById("modal").click();
+    d.getElementById("btnStart").click();
+    gm.click();
+    ok(S().sound === true && S().bed === true && !gm.classList.contains("muted"), "unmute from game screen restores sound and music");
+    gm.click(); const saved = S();
+    w.close(); w = boot(saved); d = w.document;
+    ok(d.getElementById("btnHomeMute").classList.contains("muted") && d.getElementById("btnMute").textContent.includes("🔇"), "mute remembered across sessions");
+  }
   // 7) المؤقت
   w.close(); w = boot({ timer: true, sound: false }); d = w.document;
   d.getElementById("btnStart").click();

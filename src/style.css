@@ -164,3 +164,12 @@ h1{margin:.1em 0 0;font-size:2.1em;letter-spacing:.02em;color:var(--gold2)}
 /* الرجوع إلى نص السؤال والأجوبة بعد النتيجة */
 .peekback{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:6;box-shadow:0 4px 18px rgba(0,0,0,.55)}
 #game.peeking #answers{padding-bottom:72px}
+
+/* زر كتم الصوت */
+.mutebtn b{font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif;font-weight:400}
+.mutebtn.muted{opacity:.75;border-color:var(--danger,#e05252)}
+.homemute{display:inline-flex;align-items:center;gap:.4em;margin:.6em auto 0;padding:.35em .9em;border-radius:999px;border:1px solid var(--line,rgba(255,255,255,.2));background:transparent;color:inherit;font:inherit;cursor:pointer}
+.homemute b{font-size:1.1em}
+.bar .mutebtn small{display:none}
+/* شريط اللعب: نخفي أسماء الأزرار قبل أن يضيق المكان، فلا تتداخل (تبقى الأيقونات وعناوينها) */
+@media (max-width:900px){.bar .life small{display:none}}
