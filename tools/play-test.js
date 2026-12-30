@@ -18,6 +18,7 @@ const POINTS = [100,200,300,500,800,1300,2100,3400,5500,8900,14400,23300,37700,6
   const curQ = () => bank.find(q => q.q === $("qtext").textContent);
   const clickAns = (correct) => {
     const q = curQ(); ok(q, "question text matches bank: " + $("qtext").textContent.slice(0, 40));
+    ok(q && (q.img ? (!$("qimg").classList.contains("hidden") && $("qimg").querySelector("svg")) : $("qimg").classList.contains("hidden")), "question image shown only when the question has one: " + (q && q.id));
     const b = [...d.querySelectorAll(".ans")].find(b => (+b.dataset.o === q.answer) === correct && !b.disabled);
     b.click(); return q;
   };
@@ -91,8 +92,8 @@ const POINTS = [100,200,300,500,800,1300,2100,3400,5500,8900,14400,23300,37700,6
   const toHome = () => { w.Mirqat.back(); w.Mirqat.back(); if (!$("panel").classList.contains("hidden")) $("pHome").click(); };
   const select = list => { chip("").click(); list.forEach(n => chip(n).click()); };
   toHome();
-  ok(JSON.stringify([...d.querySelectorAll("#sets .chipbtn")].map(b => b.dataset.set)) === JSON.stringify(["", "رياضيات", "منطق", "احتمالات", "رياضيات متقطعة", "علوم", "اللغة العربية", "جغرافيا", "تاريخ", "فن", "سياسة", "إسلاميات", "السيرة والسنة"]), "category chips");
-  for (const combo of [["رياضيات"], ["منطق"], ["احتمالات"], ["منطق", "احتمالات"], ["علوم", "رياضيات"], ["رياضيات", "منطق", "احتمالات", "علوم"], ["اللغة العربية"], ["اللغة العربية", "منطق"], ["علوم"], ["جغرافيا"], ["جغرافيا", "اللغة العربية"], ["تاريخ"], ["فن"], ["سياسة"], ["إسلاميات"], ["السيرة والسنة"], ["إسلاميات", "السيرة والسنة"], ["رياضيات متقطعة"], ["رياضيات متقطعة", "منطق"]]) {
+  ok(JSON.stringify([...d.querySelectorAll("#sets .chipbtn")].map(b => b.dataset.set)) === JSON.stringify(["", "رياضيات", "منطق", "احتمالات", "رياضيات متقطعة", "علوم", "اللغة العربية", "جغرافيا", "تاريخ", "فن", "سياسة", "إسلاميات", "السيرة والسنة", "ثقافة عامة"]), "category chips");
+  for (const combo of [["رياضيات"], ["منطق"], ["احتمالات"], ["منطق", "احتمالات"], ["علوم", "رياضيات"], ["رياضيات", "منطق", "احتمالات", "علوم"], ["اللغة العربية"], ["اللغة العربية", "منطق"], ["علوم"], ["جغرافيا"], ["جغرافيا", "اللغة العربية"], ["تاريخ"], ["فن"], ["سياسة"], ["إسلاميات"], ["السيرة والسنة"], ["إسلاميات", "السيرة والسنة", "ثقافة عامة"], ["رياضيات متقطعة"], ["رياضيات متقطعة", "منطق"], ["ثقافة عامة"]]) {
     for (let g = 0; g < 3; g++) {
       toHome(); select(combo);
       ok(combo.every(n => chip(n).classList.contains("on")) && !chip("").classList.contains("on"), "chips on: " + combo);
@@ -107,10 +108,10 @@ const POINTS = [100,200,300,500,800,1300,2100,3400,5500,8900,14400,23300,37700,6
     }
   }
   // كل مجال يكفي وحده لجولة كاملة الآن (15 سؤالا على الأقل)
-  for (const n of ["رياضيات", "منطق", "احتمالات", "رياضيات متقطعة", "علوم", "اللغة العربية", "جغرافيا", "تاريخ", "فن", "سياسة", "إسلاميات", "السيرة والسنة"]) {
+  for (const n of ["رياضيات", "منطق", "احتمالات", "رياضيات متقطعة", "علوم", "اللغة العربية", "جغرافيا", "تاريخ", "فن", "سياسة", "إسلاميات", "السيرة والسنة", "ثقافة عامة"]) {
     toHome(); select([n]); ok(!$("btnStart").disabled && !$("setNote").classList.contains("warn"), "category playable alone: " + n);
   }
-  chip("السيرة والسنة").click(); ok(!chip("السيرة والسنة").classList.contains("on") && chip("").classList.contains("on"), "untick returns to all");
+  chip("ثقافة عامة").click(); ok(!chip("ثقافة عامة").classList.contains("on") && chip("").classList.contains("on"), "untick returns to all");
   ok(!$("btnStart").disabled, "all enabled");
   select(["منطق", "احتمالات"]); ok(w.localStorage.getItem("mirqat.cats") === JSON.stringify(["منطق", "احتمالات"]), "choice saved");
   chip("").click(); ok(w.localStorage.getItem("mirqat.cats") === "[]", "الكل clears");

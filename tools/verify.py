@@ -624,5 +624,9 @@ board = [(r, c) for r in range(8) for c in range(8) if (r, c) not in ((0, 0), (7
 col = [sum((r + c) % 2 == k for r, c in board) for k in (0, 1)]
 check("d5-domino", col, "لا، لأن المربعين المحذوفين من اللون نفسه", "colour counts 30/32")
 
+# --- الدفعة 8 (1.4.0): ثقافة عامة — ما يُحسب ---
+moves = sorted((2 + dr, 2 + dc) for dr, dc in itertools.product((-2, -1, 1, 2), repeat=2) if abs(dr) != abs(dc))
+check("c3-knight", moves == [(0, 1), (0, 3), (1, 0), (1, 4), (3, 0), (3, 4), (4, 1), (4, 3)], "الحصان", "dots drawn = knight moves from centre")
+
 print(f"\n{ok} OK, {fail} FAIL, {len(bank)} questions in bank")
 sys.exit(1 if fail else 0)
